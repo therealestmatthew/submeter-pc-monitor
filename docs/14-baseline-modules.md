@@ -73,11 +73,11 @@ The table gives the same links module by module. "Nothing yet" means the caller 
 | [`store.rollup`](../src/submeter/store/rollup.py) | 185 | core.histogram, core.models | nothing yet |
 | [`store.query`](../src/submeter/store/query.py) | 55 | core.models | nothing yet |
 | [`analysis.growth`](../src/submeter/analysis/growth.py) | 109 | core.models | nothing yet |
-| [`cli`](../src/submeter/cli.py) | 145 | attribution.rules, collector.sampler, core.config, core.units, providers.base, providers.psutil_provider, store.files | entry point |
+| [`cli`](../src/submeter/cli/__init__.py) | 241 in 6 modules | attribution.rules, collector.sampler, core.config, core.units, providers.base, providers.psutil_provider, store.files | entry point |
 
 ## How to check them
 
-- Run the checks in `AGENTS.md`: `uv sync`, then `uv run ruff check`, `uv run ruff format --check`, `uv run mypy src tests`, the same mypy run with `--platform win32` and with `--platform linux`, and `uv run pytest`. Expect 62 tests: 61 pass and 1 is an expected failure (xfail). On Windows the two POSIX-only tests, in tests/test_files.py and tests/test_analysis.py, are skipped.
+- Run the checks in `AGENTS.md`: `uv sync`, then `uv run ruff check`, `uv run ruff format --check`, `uv run mypy src tests`, the same mypy run with `--platform win32` and with `--platform linux`, and `uv run pytest`. Expect 62 tests: 61 pass and 1 is an expected failure (xfail). On Windows the two POSIX-only tests, in tests/test_files.py and tests/test_growth.py, are skipped.
 - The execution prompt, run from 20 to 23 November 2026, told its session that this baseline exists, and the plan it wrote, [`PLAN.md`](PLAN.md), starts from it: phase P0 repairs it and every later phase builds on it (plan choice C9). The build starts from [`prompts/02-orchestration-prompt.md`](../prompts/02-orchestration-prompt.md).
 
 ## Not in the baseline, and why
@@ -128,7 +128,7 @@ Converts "250ms", "48h", "2GB", "50MB/h" and "1%" into seconds, bytes, bytes per
 - **Builds toward:** Supports component 02, core.config
 - **Provides:** `FOREVER`, `parse_duration`, `parse_size`, `parse_percent`, `parse_rate`, `format_duration`, `format_size`, `duration_range`, `fraction_range`, `Duration`, `Size`, `Fraction`, `Rate`
 - **Imports:** pydantic
-- **Imported by:** [`cli`](../src/submeter/cli.py), [`core.config`](../src/submeter/core/config.py)
+- **Imported by:** [`cli`](../src/submeter/cli/__init__.py), [`core.config`](../src/submeter/core/config.py)
 
 ### `src/submeter/core/models.py`
 
@@ -194,7 +194,7 @@ Builds one immutable Settings object from defaults, submeter.toml, environment v
 - **Builds toward:** Component 02, core.config
 - **Provides:** `ENV_PREFIX`, `ActiveInterval`, `IdleInterval`, `IdleAfter`, `SlowInterval`, `GpuInterval`, `UssInterval`, `KeyframeInterval`, `OverheadShare`, `OverheadLimit`, `Sampling`, `Retention`, `Backups`, `ChangeThreshold`, `Storage`, `Leak`, `SlowGrowth`, `Baseline`, `Analysis`, `Verdict`, `AlertRule`, `Alerts`, `Attribution`, `Privacy`, `Providers`, `Api`, `Ui`, `Settings`, `ConfigError`, `LoadedSettings`, `load_settings`
 - **Imports:** [`core.models`](../src/submeter/core/models.py), [`core.names`](../src/submeter/core/names.py), [`core.units`](../src/submeter/core/units.py), pydantic
-- **Imported by:** [`cli`](../src/submeter/cli.py)
+- **Imported by:** [`cli`](../src/submeter/cli/__init__.py)
 
 ### `src/submeter/core/names.py`
 
@@ -245,7 +245,7 @@ The protocol every process provider implements, and the capability report that d
 - **Builds toward:** Component 03, providers.base
 - **Provides:** `ProcessProvider`, `capability_report`
 - **Imports:** [`core.models`](../src/submeter/core/models.py)
-- **Imported by:** [`cli`](../src/submeter/cli.py)
+- **Imported by:** [`cli`](../src/submeter/cli/__init__.py)
 
 ### `src/submeter/providers/psutil_provider.py`
 
@@ -270,7 +270,7 @@ A process provider built on psutil, so it is not tied to one operating system.
 - **Builds toward:** Fallback for component 04, and the Linux process reader in version 1 (component 05 comes after it)
 - **Provides:** `PsutilProvider`
 - **Imports:** [`core.models`](../src/submeter/core/models.py), psutil
-- **Imported by:** [`cli`](../src/submeter/cli.py)
+- **Imported by:** [`cli`](../src/submeter/cli/__init__.py)
 
 ### `src/submeter/collector/sampler.py`
 
@@ -292,7 +292,7 @@ Subtracts consecutive snapshots to find what each process did during the interva
 - **Builds toward:** Core of component 07, collector.sampler
 - **Provides:** `Sampler`
 - **Imports:** [`core.models`](../src/submeter/core/models.py)
-- **Imported by:** [`cli`](../src/submeter/cli.py)
+- **Imported by:** [`cli`](../src/submeter/cli/__init__.py)
 
 ### `src/submeter/attribution/rules.py`
 
@@ -317,7 +317,7 @@ Gives every process exactly one workload, with the reason, and totals a batch by
 - **Builds toward:** Component 15, attribution
 - **Provides:** `UNATTRIBUTED`, `RESTRICTED`, `SYSTEM`, `SELF`, `Rule`, `RuleSet`, `Attribution`, `Attributor`, `aggregate`
 - **Imports:** [`core.models`](../src/submeter/core/models.py), [`core.names`](../src/submeter/core/names.py), pydantic
-- **Imported by:** [`cli`](../src/submeter/cli.py)
+- **Imported by:** [`cli`](../src/submeter/cli/__init__.py)
 
 ### `src/submeter/store/files.py`
 
@@ -340,7 +340,7 @@ The file map: where settings, data and state live on each platform, the name of 
 - **Builds toward:** Component 08, store.files
 - **Provides:** `HOME_VARIABLE`, `Program`, `utc_day`, `FileMap`, `InstanceLock`
 - **Imports:** psutil
-- **Imported by:** [`cli`](../src/submeter/cli.py), [`store.raw`](../src/submeter/store/raw.py)
+- **Imported by:** [`cli`](../src/submeter/cli/__init__.py), [`store.raw`](../src/submeter/store/raw.py)
 
 ### `src/submeter/store/raw.py`
 
@@ -426,14 +426,16 @@ The Theil-Sen slope, the plateau test, the usual range from median and spread, a
 - **Imports:** [`core.models`](../src/submeter/core/models.py)
 - **Imported by:** Nothing yet. The detectors will, in phase 4.
 
-### `src/submeter/cli.py`
+### `src/submeter/cli/`
 
-145 lines · [open the file](../src/submeter/cli.py)
+241 lines in 6 modules · [open the package](../src/submeter/cli/__init__.py)
 
 The command line, with the first five commands: doctor, top, config show, config check and store status.
 
 - **Why it exists:** It proves the modules connect end to end, and it stays thin so that no logic hides in it.
 - **Worth knowing:**
+  - One module per command group: doctor.py, top.py, config.py and store.py. Each defines its commands and register(app). `__init__.py` builds app and calls register(app) on every module of the package whose name does not start with an underscore, in sorted order, so a new command is a new module and edits no shared file (plan choice C8). A module without register stops the import of submeter.cli with an ImportError that names it.
+  - `_common.py` holds what several commands share: JsonFlag, FileOption and _load.
   - submeter top takes two snapshots, attributes the difference and prints totals by workload.
   - doctor, top and store status accept --json. config show accepts --effective, which is also its default.
   - Their JSON does not use the envelope in [CLI output](03-cli-output.md) yet: doctor prints an object with a version, top a bare list, and store status an object with bytes and total. The first task of phase 1 moves every command to the envelope.
@@ -441,20 +443,30 @@ The command line, with the first five commands: doctor, top, config show, config
   - top reads working folders only when a rule matches on cwd.
   - A bad settings file exits with code 2 and one line per problem. Not handled yet: a named file that is missing or not UTF-8, or a `--rules` file that does not validate. For a missing file, config show uses the defaults and top uses no rules without saying so, and config check stops with an uncaught error; the other cases stop the command with an uncaught error. A planned task makes each exit with code 2 (finding R111).
 - **Builds toward:** Start of component 12, cli
-- **Provides:** `app`, `config_app`, `store_app`, `JsonFlag`, `FileOption`, `doctor`, `top`, `config_show`, `config_check`, `store_status`
-- **Imports:** [`attribution.rules`](../src/submeter/attribution/rules.py), [`collector.sampler`](../src/submeter/collector/sampler.py), [`core.config`](../src/submeter/core/config.py), [`core.units`](../src/submeter/core/units.py), [`providers.base`](../src/submeter/providers/base.py), [`providers.psutil_provider`](../src/submeter/providers/psutil_provider.py), [`store.files`](../src/submeter/store/files.py), typer
+- **Provides:** `app` (`__init__`); `JsonFlag`, `FileOption`, `_load` (`_common`); `doctor`, `register` (`doctor`); `top`, `register` (`top`); `config_app`, `config_show`, `config_check`, `register` (`config`); `store_app`, `store_status`, `register` (`store`)
+- **Imports:** [`attribution.rules`](../src/submeter/attribution/rules.py), [`collector.sampler`](../src/submeter/collector/sampler.py), [`core.config`](../src/submeter/core/config.py), [`core.units`](../src/submeter/core/units.py), [`providers.base`](../src/submeter/providers/base.py), [`providers.psutil_provider`](../src/submeter/providers/psutil_provider.py), [`store.files`](../src/submeter/store/files.py), typer. Inside the package the command modules import `_common`.
 - **Imported by:** Nothing. It is the entry point behind the submeter command.
 
-### `tests/test_baseline.py`
+### Component test files
 
-522 lines · [open the file](../tests/test_baseline.py)
-
-Nineteen tests covering every module above, including one that runs the command line end to end.
+One test file per component (`docs/17-build-prompt.md:43`): `tests/test_models.py`, `test_units.py`, `test_config.py`, `test_histogram.py`, `test_privacy.py`, `test_psutil_provider.py`, `test_sampler.py`, `test_attribution.py`, `test_files.py`, `test_raw.py`, `test_rollup.py`, `test_query.py`, `test_growth.py` and `test_cli.py`. A test lives in the file of the component its assertions check.
 
 - **Why it exists:** They state what each module promises, and they are how you confirm the files were copied correctly.
 - **Worth knowing:**
-  - Exact sums through change suppression, exact totals through rollups, and the histogram error bound are each tested directly.
-  - The redaction test reads the database file bytes.
+  - Exact sums through change suppression (`test_raw.py`), exact totals through rollups (`test_rollup.py`), and the histogram error bound (`test_histogram.py`) are each tested directly.
+  - The redaction tests read the database file bytes (`test_privacy.py`, `test_raw.py`).
+  - `test_cli.py` runs the command line end to end.
+  - Run one test with `uv run pytest tests/test_<component>.py -k NAME`.
+- **Builds toward:** Tests
+
+### `tests/builders.py`
+
+[open the file](../tests/builders.py)
+
+The record builders and test helpers that more than one component test file uses: `proc`, `snap`, `workload`, `workload_store`, `batch`, `process`, `sample`, `names`, `fake_process` (a stand-in for `psutil.Process`), and the constants `MB`, `DAY0`, `HOUR` and `SECRET`.
+
+- **Why it exists:** One copy of each builder, imported by the test files, instead of a copy in each file.
+- **Worth knowing:** Test files import it as `from builders import ...`. There is no `conftest.py`.
 - **Builds toward:** Tests
 
 ### `tests/test_layers.py`
@@ -467,5 +479,6 @@ Two rules, checked from the source itself: a module may import only from its own
 - **Worth knowing:**
   - A relative import is resolved against the module's own package, and `from submeter import x` counts as importing `submeter.x`, so neither form slips past the rule.
   - `programs` sits at layer 3 beside `cli`. The PROGRAMS set names its three programs, collector, server and launcher, and a package under `programs` that is not in it fails the test.
+  - `alerts` and `report` are at layer 2 (decision B9 (a)); both may import only from lower layers.
   - Add a new package to the LAYER table when you create one, and a new program to PROGRAMS.
 - **Builds toward:** Tests
