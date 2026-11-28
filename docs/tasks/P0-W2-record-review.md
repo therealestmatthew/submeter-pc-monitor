@@ -67,3 +67,73 @@ Range: B `37fe97b5028cbc13adfaba79bd1daf6b26df9b26` to the record `af527f6` (`Re
 >   - The plan-review notes `e52dc2f`, `e800807` and `b5418db` change `plan-review-nnn.md` only, and `d1571fa` changes it plus STATUS. The section 4 table gives these files to the lead, and P0-W1's record review accepted them on the same reading.
 >   - R changes STATUS and `docs/14` only.
 > - **Nothing committed or pushed:** I only ran read-only `git` and `gh run` commands in my own worktree, `/code/submeter-pc-monitor/submeter-pc-monitor-extract/.claude/worktrees/agent-ae5aba95c6c5d6f88`. I could not confirm that the builders' worktrees were removed, because a hook blocks `git worktree list` for checkers.
+
+## Round 2
+
+- Reviewer agent id: ab96e939dd3fa9adf
+- Date: 2026-11-28
+- Branch tip read: `91ada45`
+- Verdict: CHANGES
+- Reply (word for word):
+
+> CHANGES
+>
+> None of the four defects below is in the merges, `docs/14` or the seven corrections. All are in `docs/STATUS.md` at `91ada45`.
+>
+> 1. **`docs/STATUS.md:394` (section 9, PD-004) swaps two sizes.** It says "the probes still to be built (P0-W5-T2, P0-W6-T2) are sized L and S". The plan gives them the other way round:
+>    - `docs/PLAN.md:446` (P0-W5-T2): "**Size:** S".
+>    - `docs/PLAN.md:469` (P0-W6-T2): "**Size:** L".
+>    - The file's own section 3.1 agrees with the plan: `:53` gives P0-W5-T2 as `S` and `:55` gives P0-W6-T2 as `L`.
+>    - The text came in with `0ad14fe`, inside the range. It should read "sized S and L". This matters because PD-004 says the lead will "take up" re-sizing both probes before P0-W5.
+>
+> 2. **`docs/STATUS.md:417` (section 11 note) gives an estimated time.** It says "P0-W2-T2's first reviewer took from about 11:2x to 15:07 to return". Section 14 (`:462`) says times are "taken from the clock (`date`), never estimated", and "11:2x" is not a time at all. The clock gives a firm lower bound:
+>    - `git log -1 --format='%h %ad' --date=iso 6e2a250` printed `6e2a250 2026-11-28 11:23:26 -0500`.
+>    - The reviewer reads that report, so it started at 11:23 or later.
+>    - The same row at `:413` gives "report `6e2a250`, after 11:05". That comes from the builder's "after 16:05Z", although the commit's own time, 11:23, is known.
+>
+> 3. **`docs/STATUS.md:49` (section 3.1, new row P0-W3-T4) uses a state the file does not define.** The state is "waiting for its card". Line 36 lists the only states: `not started`, `held` (blocked by a decision, section 6), `dispatched`, `review 1`, `round 2`, `review 2`, `escalated`, `passed`, `merged`, `blocked` (waiting on the owner). A missing card is not a decision under section 6 and does not wait on the owner, so the fitting state is `not started`. The "Blocked by" cell, "its card: not yet written or reviewed", already says why.
+>
+> 4. **`docs/STATUS.md:9` (section 1, "Updated") was not updated by the correction commit.** It still reads "2026-11-28 15:30", which is the time of `af527f6` (`15:30:22 -0500`). The correction `91ada45` is dated `15:48:57 -0500`, and section 1 does not mention it. `git diff af527f6 91ada45 -- docs/STATUS.md` has no hunk in section 1. Section 14 (`:459`) says: "Section 1 is updated last in every commit". The pilot's third record reviewer counted a stale "last updated" line as a defect, and section 7.11 (`:360`) records it as one.
+>
+> Checklist (record review round 2, range `37fe97b..91ada45`):
+>
+> **1. Round 1's seven defects (each answered, and answered correctly):**
+> - **Defect 1 (round 2 dispatch time): answered.**
+>   - `:44`, `:78` and `:414` now give 09:57, "the builder's own round 2 start, 09:57:09", and keep the 10:15 note.
+>   - `git log -1 --format=%B 200c102` says "round 2 start 14:57:09 UTC", which is 09:57:09 at UTC−5.
+>   - It is after `753138b` (round 1 CHANGES, 09:56:47) and before `f5a54ab` (10:15:46).
+>   - The other round 2 times also match the report: the restore push at 15:16:18Z is 10:16 (`a0151e4` is dated 10:16:16), the last change push at 15:58:26Z is 10:58, and uv sync took 0.03 s.
+> - **Defect 2 (owner-task rows): answered.**
+>   - `:61` gives "P0-W1-T2; the work PC run also P0-W3-T4" and "about 45 min on each of the two machines", matching `PLAN.md:481`. The "Blocked by" cell no longer cites PD-003 as a blocker.
+>   - `:62` gives "about 2 h plus the check run, on each of the two machines". That matches `PLAN.md:2319` ("about 2 hours plus step 4 … on each of the two machines") and `:490`.
+>   - Both rows now agree with the Next action at `:17`.
+> - **Defect 3 (PD-003 "Not corrected yet"): answered.** `:393` strikes the old text through and points to `6d376d5` in the last cell.
+> - **Defect 4 (no section 3.1 row for P0-W3-T4): answered.**
+>   - The row at `:49` is added, and its Depends on (P0-W1-T2) is in an earlier wave.
+>   - `:57` now counts "15 planned … which makes 16". I recounted: S = W1-T1, W2-T4, W3-T2, W3-T3, W5-T2; M = W1-T2, W2-T2, W2-T3, W4-T2, W6-T1; L = W2-T1, W3-T1, W4-T1, W5-T1, W6-T2. That is 5, 5 and 5.
+>   - The row's state is defect 3 above.
+> - **Defect 5 (no CI run on the T1 merge): answered.**
+>   - `:412` gives "run 46159006747 on `e7bca14`: success".
+>   - `gh run view 46159006747` printed headSha `e7bca1407c52…`, branch `main`, conclusion `success`, with both jobs `success` (checks-linux 15:16:42–15:17:08Z, checks-windows 15:16:42–15:17:26Z).
+> - **Defect 6 (section 7.8 text): answered.** The heading at `:301` and the text at `:303` now separate P0-W1 from P0-W2. The text names the T1 and T3 docs/14 lines and the `Record P0-W2` commit. `git log 37fe97b..91ada45 -- docs/14-baseline-modules.md` shows only `af527f6`.
+> - **Defect 7 (next CQ number): answered.** `:206` says "from CQ-18". There is no CQ-12 row, and CQ-13 to CQ-17 are at `:221-225`.
+>
+> **2. Did the correction add a contradiction or delete a row?**
+> - `git diff af527f6 91ada45 --stat` shows only `docs/STATUS.md` (23 lines) and `docs/tasks/P0-W2-record-review.md`.
+> - Every `-` line in the STATUS diff is a row changed in place: the T3 rows in 3.1, 3.2 and 11, the count line, P0-O1, P0-O2, the 7.3 intro, the 7.8 heading and text, PD-003, and T1 in section 11. One row is added (P0-W3-T4). No row is deleted.
+> - The only new inconsistencies are defects 3 and 4.
+>
+> **3. Whole-file read and spot-checks:**
+> - **3.1:** the reviewer ids, dates and verdicts in the four cards' Review notes (`P0-W2-T1.md:126-128`, `T2.md:108-110` and `166-168`, `T3.md:108-110` and `149-151`, `T4.md:100-102`) match `:42-45`. The merge times are the merge commit plus about 23 s of merge checks (`782e8f4` 15:25:38 is given as 15:26; `1f16387` 15:24:53 as 15:25; `5b34f5c` 15:24:15 as 15:24), which is consistent.
+> - **3.3:** `git ls-remote origin` lists 11 refs, and every tip matches `:88-97`. `main` is at `6d376d5`.
+> - **4:** `gh run view 46186378301` gives headSha `782e8f4…`, success, checks-linux 20:26:10–20:26:34Z (24 s) and checks-windows 20:26:10–20:26:44Z (34 s), matching `:104`. The R cell and the Record review cell were not judged, as you briefed.
+> - **7.3 and 7.8:** unchanged apart from defects 6 and 7. The RQ rows were spot-checked against the reports `5419ecf` (RQ-15 to RQ-18) and `6e2a250` (RQ-11, RQ-12); they agree.
+> - **9:** PD-003 is correct after the fix. PD-004 has defect 1.
+> - **10:** the P0-W3-T4 row agrees with `PLAN.md:230` and `:1965`, and no Owns path collides with P0-W3-T1 to T3.
+> - **11:** the times for T1, T2, T3 and T4 match the reports at UTC−5, except defect 2.
+> - **12:** at R, `test_probe_job_object.py:143` is the `skipif` line, `test_files.py:157` is the `skipif` line, and `test_growth.py:74` is `@pytest.mark.usefixtures("london")`, whose fixture skips at `:62`. That is the same kind of line as at B (`37fe97b:tests/test_analysis.py:39`).
+> - **1:** the Next action agrees with 3.1, 7.3, 9 and 10. The "Updated" field is defect 4.
+> - **docs/14:** no further change in `91ada45`.
+> - **Lead's commit kinds:** `91ada45` changes STATUS and `docs/tasks/P0-W2-record-review.md`. The prompt's section 4 table (`prompts/02-orchestration-prompt.md:223`) assigns that file to the lead, and `:317` allows a correction plus a second round.
+>
+> **4. Nothing changed, committed or pushed.** I ran only read-only `git`, `grep` and `gh run view` in `/code/submeter-pc-monitor/submeter-pc-monitor-extract/.claude/worktrees/agent-ab96e939dd3fa9adf`. A hook refused one `git log` command whose arguments named several commits ("a checker only reads CI runs"), so I read the cards' Review notes with `grep` instead.
