@@ -394,6 +394,7 @@ Decision log (newest last; each line: time, decision, reason):
 
 - 2026-11-28 16:04: continue as lead session 6 in the same process (above).
 - 2026-11-28 16:06: card questions CQ-08, CQ-09 and CQ-10 answered with their defaults (section 7.3), so no card changes. They are the lead's to answer and each default is what the card is written for.
+- 2026-11-28 16:11: the owner wrote: "Proceed with planning the inevitable transition to rust as you wait then." The lead had a plan writer (agent a92e09b41db1ef673) draft one new file, `docs/proposals/rust-collector-transition.md`, on the branch `plan/rust-transition`. It is a proposal only: it changes no file of version 1, no ruling, no gate number and not decision B2, which stays the owner's on probe 2's output. A plan reviewer reads it; it is merged to `main` only as a proposal, and anything it recommends for version 1 waits for the owner. Nothing of the repository is sent outside `origin` for it.
 
 ## 8. Change requests
 
