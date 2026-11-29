@@ -81,3 +81,99 @@ The change: branch `plan/p0-w3-t4-card`, written by the plan writer (agent a3d8a
 >   None of them is truly the owner's. Before B is fixed (prompt 5.2 step 2), STATUS 7.3 still needs CQ-14's answer and rows for CQ-18 to CQ-23, and STATUS 3.1 and section 10 still need size L. As you said, these are recorded at merge; none is on `origin/main` (`5a1e9ad`) yet.
 > - **No plan entry needed.** Plan 5.5 names the task and puts it in `docs/STATUS.md`. Prompt 5.2 step 3 and 3.2 "Done when" take an unplanned task's Owns from STATUS section 10. Plan 4.4 lists planned tasks only. Neither the plan nor the prompt requires a section 3 or 4.4 entry.
 > - **Nothing changed.** I ran only `git fetch`, `git show`, `git diff`, `git log`, `git cat-file` and `grep` in `/code/submeter-pc-monitor/submeter-pc-monitor-extract/.claude/worktrees/agent-a61f4aa7bf6cea44b`. Nothing was committed or pushed, and I did not touch your checkout.
+
+## Round 2
+
+- Reviewer agent id: a90f7c0c20fe9163d
+- Date: 2026-11-29
+- Branch tip read: `77346b70185171362ddbd064f7058ee53fd37b1c`
+- Verdict: CHANGES
+- Reply (word for word):
+
+> CHANGES
+>
+> Round 2 answers all five defects from round 1, and the plan and prompt hunks are the one line each that you described. Six defects remain on the card. Two of them can give a wrong word on the work PC's screen (1 and 3). Line numbers are at the branch tip `77346b7`.
+>
+> 1. **`docs/tasks/P0-W3-T4.md:111` (the work-PC ending) and `:107` (step 0) assume the folder `step1/` is empty and untracked on the work PC. It probably won't be.**
+>    - The personal PC run goes first (STATUS 3.1, row P0-O1; the owner's note in STATUS 7.9). Its evidence is merged when it finishes (plan 6.2 step 5, `docs/PLAN.md:2131`; `docs/tasks/P0-O1.md:77`). The work PC then runs at a commit the lead names after T4 is merged, so that commit will usually already hold the personal PC's 20 files under `docs/review/ground-windows/step1/`.
+>    - The ending's claim at `:111` would then be false: `git status --short` shows only `?? docs/review/ground-windows/step1/`.
+>    - Worse, any step the owner skips or breaks off on the work PC leaves the personal PC's file in place, and the screen shows that file's word as the work PC's. Rule 1's `missing` then never fires. A stale `icacls.txt` also reads `pass`, because `:86` deliberately allows `<domain>\<user>`.
+>    - **Fix:** in step 0, on the work PC only, remove any existing `docs\review\ground-windows\step1` from the working tree before step 1 (or refuse to go on while it exists). Then change the ending's `git status` expectation to match.
+>
+> 2. **`:179` (CQ-18) contradicts `:13` (Size).**
+>    - CQ-18 still says "this card estimates 450 to 600 changed lines, which is L … The Size row says L, and the code reviewer's size check uses L".
+>    - The Size row says about 650 to 720 lines, past L, and that up to about 750 pass check 5.
+>    - A code reviewer reading CQ-18 would hold the task to about 600. The answer's line, and the CQ-18 row that goes into STATUS 7.3 at merge, should cite PD-005 and the 750 figure.
+>
+> 3. **`:86`: the private-folders rule does not say what a blank line does, which can give a false `pass`.**
+>    - The rule says a blank line "is not an entry", and also that "a line that starts without a space and does not hold the acl folder's name ends the acl folder's entries". A blank line meets both.
+>    - `icacls … /T` prints an empty line after each folder's entries, before the next path. I'm reasoning from the documented output layout; I could not run it here.
+>    - Read the second way, only the root's entries are read. A foreign principal on `data` or `state\logs` would then never be seen, which is a false `pass`. That contradicts `:102` ("never a false pass").
+>    - Neither `test_private_folders` (`:131`) nor the CI-W test (`:139`) forces the blank lines or puts the foreign entry on a subfolder, so the bug would pass its tests.
+>    - **Fix:** say that blank lines are skipped and do not end the block. In the test, plant the blank lines and put the `ACMECORP\someone` entry on a subfolder after one.
+>
+> 4. **`:84` and `:129`: "From the last line `decision: <text>`" can be read as the file's last line, which is wrong for the real file.**
+>    - `cpu_time_check.py` prints `reason: …` right after `decision: …` (`git show origin/main:scripts/probes/cpu_time_check.py`, lines 130-131). So the real file ends `decision:`, `reason:`, `exit=0`.
+>    - A builder who takes "last line" literally, with `test_interrupt_and_dpc_decision` planting no `reason:` line, passes every test and still reads `unavailable` for B4 on the real file.
+>    - **Fix:** say "the last line that starts `decision: `", and have the test plant the `reason:` line after it.
+>
+> 5. **`:105-113` (Work 3) leaves procedure line 243 contradicting the card's allowed set.**
+>    - Line 243 says "Each folder Submeter makes should list only you, SYSTEM and Administrators". The card (`:86`, `:182`) now also allows `OWNER RIGHTS`, and expects it on every folder below the root.
+>    - Under the work PC's own instructions the owner would see a `pass` beside an `icacls.txt` that breaks step 9's text.
+>    - Line 243 is prose in a file T4 owns, and Acceptance 8 allows prose changes. Work 3 should change it to name `OWNER RIGHTS`, subject to the builder's check in Work 2.
+>    - The STATUS 7.3 row for CQ-21 should say the same, so that the gate reviewer reads the personal PC's `icacls.txt` (made at `e17cd5b`, which still has the old text) in the same way.
+>
+> 6. **`:13` and PD-005 (`git show origin/main:docs/STATUS.md`, lines 401 and 415) overstate why the task cannot be split.**
+>    - They say the script, its tests and the procedure step can't be checked without each other. That is true only for a split by file.
+>    - A split by item exists, with each part checkable on its own and inside L:
+>      - Part A, in P0-W3: rules 1 to 5, seven of the eight items, the screen, the procedure step and their tests. About 470 to 530 lines.
+>      - Part B, in P0-W4, which has room: the `icacls` reader, `test_private_folders` and the CI-W test. About 180 to 220 lines.
+>    - I still accept keeping it whole, but for a different reason. The split puts two tasks on the same two files in back-to-back waves, adds a card, a builder and a review, and makes the work PC run of P0-O1 wait one more wave. All that to save roughly 50 to 150 lines over L, when sessions have already finished 989 and 1294 lines (PD-001, PD-004).
+>    - The recorded reason should say this and not claim that no checkable split exists.
+>
+> **Checklist (new card for an unplanned task, round 2, plus the size-rule change)**
+>
+> **1. Round 1's five defects**
+> - (1) Answered. Step 11 is the work PC's only (`:109`). The personal PC stays at `e17cd5b` and goes from step 10 to step 12 (`:14`, `:95`, `:106`, `:110`, `:171`). The later personal PC run is gone (`:97`). I checked that `owner_summary.py` is absent at `e17cd5b`, as round 1 found.
+> - (2) Answered. Only a `fail` with events naming python.exe stops the build. A `fail` because the log could not be read goes to the lead for Q4 (`:83`, `:109`, `:128`, `:138`, `:170`). This matches procedure line 97, plan 6.4 P0.3 and P0-O1's CQ-14.
+> - (3) Answered. `OWNER RIGHTS` (S-1-3-4) is in the allowed set (`:86`, `:182`), is marked for the builder to confirm in two ways (`:104`), and is planted in `test_private_folders` (`:131`). The new CI-W test (`:139`) confirms it on a real folder. The CPython DACL quoted at `:104` agrees with what I know of gh-118486. `pyproject.toml` requires Python 3.13 or later (line 5). `files.py:124` makes the folders with `mkdir(0o700)`.
+> - (4) Answered. Rules 1 to 5 are applied in order, first match wins, and rule 5 catches every other case (`:56-74`). Tracing each item through every combination of result lines and exit code gives exactly one word. That includes all four of round 1's gaps (private folders, exit≠0 with no entry or all allowed; AppData with two `False` lines and exit≠0; Defender with P=0 and exit≠0). Defect 3 is a separate parsing gap.
+> - (5) Answered. `:86` defines where the path ends (the acl folder name, then `\<name>` parts with no space, then one space) and where the principal begins, on both first and continuation lines. The path with a space in it is planted (`:131`).
+>
+> **2. No new contradiction from round 2.** It holds except for defects 1, 2 and 5.
+> - I checked these against the procedure at `origin/main`, and each matches: lines 38-55, 62, 65, 71-79, 90, 97, 99-112, 109, 121, 233, 236, 239, 258, 266-285, 279, 281-284, 288-322 and 321.
+> - These also match: `platform_check.py:186` and `:195`; `cpu_time_check.py:37-39`, `:117-120` and `:130`; `replace_names.py` (`plan` 43, `substitute` 76, `decode` 84, `this_machine` 130).
+> - The `FileMap` folders match `files.py` (`discover` and `ensure`).
+> - Plan 3.1 (Owner tasks), 3.4 P0-O1 (`PLAN.md:478-481`), 6.2 step 4 (`:2119`) and 6.4 (`:2193`), and STATUS 7.10 and 7.12 all agree with the card's split of the two machines.
+> - The closing note matches P0-O1:68. The labels match P0-O1:57-66.
+>
+> **3. Prompt 3.3's checks for a new card**
+> - **Template headings:** all present and in order (card `:3-202` against `TEMPLATE.md:16-117`).
+> - **Owns:** the same three paths as STATUS section 10. Across P0-W3 there are 19 paths (T1 has 11, T2 has 4, T3 has 1, T4 has 3) and none repeats.
+> - **Dependencies:** P0-W1-T2 is merged (`e17cd5b`, an earlier wave). Since `e17cd5b` the procedure and the scripts it reads are unchanged; the only changes under `scripts/probes/` are the three P0-W2 probe files.
+> - **Tests first:** all 16 fail at B because the script is absent and the procedure has no step 11. The CI-W test is skipped on CI-L, so CI-W expects 16 failing and CI-L 15 (`:141`). Every test sets `USERNAME` and `USERDOMAIN` and stubs `this_machine`, which settles round 1's note about CI.
+> - **Acceptance:** items 1 to 10 are commands with expected output. Item 8 needs a reading and says so.
+> - **Rules:**
+>   - The three fixed rules: `:93` and `:164-166`.
+>   - Unavailable is never zero: `:167`.
+>   - Anonymisation: `:93` and `:168`.
+>   - No new dependency: Acceptance 6.
+>   - The card has no CR line endings (`grep -c -P '\x0d'` printed `0`).
+>
+> **4. Size record (PD-005)**
+> - **Keeping it whole:** accepted in substance, but the stated reason must be corrected (defect 6).
+> - **The third case agrees with the rest:**
+>   - Prompt 3.5 check 5 and `.claude/agents/code-reviewer.md:123` both say "unless the card says otherwise", and the card names 750.
+>   - Prompt 8.1 now names the same three cases as plan 3.1.
+>   - Plan 3.1's "Nothing larger is planned, except where a plan entry…" concerns plan entries. An unplanned task has none, so the two don't conflict.
+> - **No ruling, gate number, 5.6 decision or 5.7 choice changes:** grepping `02-rulings.md` finds no rule on task size (its "fifty lines" rule covers stage-1 fixes only). Plan 5.7 holds C1 to C10, none about size. Gate items are untouched.
+> - **Section 10's "say why":** the row on `origin/main` sizes the task past L and points to PD-005. It should carry or point to the corrected reason when it is updated at merge.
+> - **My reading:** this is the plan reviewer's reading of PD-005 that the rule asks for. I accept it once defect 6's wording is fixed.
+>
+> **5. Files and hunks**
+> - `git diff --name-only origin/main...origin/plan/p0-w3-t4-card` lists exactly `docs/PLAN.md`, `docs/tasks/P0-W3-T4.md` and `prompts/02-orchestration-prompt.md`.
+> - `--numstat` gives 1/1, 208/0 and 1/1, and each one-line hunk is the "Two cases" to "Three cases" change you described.
+> - Note: the card has four commits, not three. `a8b614c` is the first draft, before `3573d55`.
+> - `git merge-tree --write-tree origin/main origin/plan/p0-w3-t4-card` merges cleanly.
+>
+> **What I ran:** in `/code/submeter-pc-monitor/submeter-pc-monitor-extract/.claude/worktrees/agent-a90f7c0c20fe9163d`, I ran `git fetch origin`, `git rev-parse`, `git log`, `git diff` (`--stat`, `--numstat`, `--name-only`, `--word-diff`), `git show`, `git grep`, `git merge-base` and `git merge-tree --write-tree`. That last one writes objects only; it updates no ref and touches no working tree. I also ran `grep` and `sed` on copies of `STATUS.md`, `PLAN.md` and the prompt saved under `/tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/e30c85d1-93b4-43e1-8c9b-a29f17355ddf/scratchpad/`. Three read-only commands were blocked by a hook and I reran them in other forms. I changed no repository file, committed nothing, pushed nothing, and did not touch your checkout.
