@@ -177,3 +177,95 @@ The change: branch `plan/p0-w3-t4-card`, written by the plan writer (agent a3d8a
 > - `git merge-tree --write-tree origin/main origin/plan/p0-w3-t4-card` merges cleanly.
 >
 > **What I ran:** in `/code/submeter-pc-monitor/submeter-pc-monitor-extract/.claude/worktrees/agent-a90f7c0c20fe9163d`, I ran `git fetch origin`, `git rev-parse`, `git log`, `git diff` (`--stat`, `--numstat`, `--name-only`, `--word-diff`), `git show`, `git grep`, `git merge-base` and `git merge-tree --write-tree`. That last one writes objects only; it updates no ref and touches no working tree. I also ran `grep` and `sed` on copies of `STATUS.md`, `PLAN.md` and the prompt saved under `/tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/e30c85d1-93b4-43e1-8c9b-a29f17355ddf/scratchpad/`. Three read-only commands were blocked by a hook and I reran them in other forms. I changed no repository file, committed nothing, pushed nothing, and did not touch your checkout.
+
+## Round 3
+
+- Reviewer agent id: a9aad111419a95d60
+- Date: 2026-11-30
+- Branch tip read: `80a2364f112158e45b9d6d9bd8a2ef911b1eb96c`
+- Verdict: PASS
+- Reply (word for word):
+
+> PASS
+>
+> **Defects**
+>
+> None. Line numbers below are at the branch tip `80a2364`.
+>
+> **Checklist (round 3 of a new card for an unplanned task)**
+>
+> 1. **Round 2's six defects. All six are answered correctly.**
+>    - **(1) The work PC clears `step1\` first.** It holds.
+>      - Work 3 (`:108`) adds a step-0 block for the work PC only. It sits after the checkout and before step 1. It deletes the folder's contents with a plain `Get-ChildItem … | Remove-Item -Recurse -Force`, uses no git command and needs no elevation.
+>      - The ending's `git status` expectation (`:113`) now says: tracked files modified or deleted, new files untracked, nothing staged. That is true after the clean-up.
+>      - `.gitignore` covers `.venv` and the mypy, ruff and pytest caches, so no other path appears in the status.
+>      - The removal's place is checked by `test_the_work_pc_path_commits_nothing` (`:140`) and Acceptance 9 (`:157`). Acceptance 9 also limits every other `Remove-Item` to the temporary folders or `Env:\SUBMETER_HOME`.
+>    - **(2) CQ-18 agrees with the Size row.** It holds: `:181` and `:13` both give 680 to 750 lines, PD-005 and the 750 limit.
+>    - **(3) Blank lines in `icacls.txt`.** It holds.
+>      - `:86` says a blank line "never ends a block or the acl folder's entries".
+>      - `:133` plants a blank line after each folder's entries, with `ACMECORP\someone` on `state\logs` after them. So a reader that stops at the first blank line fails the test.
+>    - **(4) The B4 decision line.** It holds.
+>      - `:84` reads "the last line that starts `decision: `, wherever it is in the file".
+>      - `:131` plants `reason:` and then `exit=0` after it.
+>      - This matches `cpu_time_check.py`: `decision: ` at line 130, `reason: ` at line 131, and `unavailable:` / `return 2` at lines 117 and 120.
+>    - **(5) Procedure line 243 names OWNER RIGHTS.** It holds.
+>      - Work 3 (`:110`) makes the change once the builder has confirmed it; otherwise line 243 stays and the report says so.
+>      - Line 243 on origin/main is the step-9 sentence quoted.
+>      - Acceptance 8 (`:156`) allows the change.
+>    - **(6) The Size row's reason.** It holds. `:13` says a split by file leaves no part checkable on its own, but a split by item exists, and gives PD-005's corrected reason for not taking it. This matches STATUS section 9, PD-005.
+>
+> 2. **Round 3 added no contradiction. This holds.**
+>    - **Counts:**
+>      - 16 tests (`:126-141`); on Linux 15 run and 1 is skipped. These agree with `:143`, Acceptance 1 and the Size row.
+>      - 14 labels, 13 `pass` and one `subtract`.
+>    - **The procedure and scripts on origin/main:** line 5 and lines 22-23, 65, 239, 243, 258 and 321 match what the card quotes. `platform_check.py` prints `administrator or root: ` at line 186 and the results line at 195.
+>    - **The plan, P0-O1, and STATUS 7.10 and 7.12:** the work PC still makes no branch, commit or push and copies nothing off the machine. P0-O1's Work 6-8 agree. Plan 6.2 step 4 (`PLAN.md:2119`) and 10.3 items 4 and 5 are not touched.
+>    - **The step-0 clean-up:**
+>      - Fixed rule 1: it changes files in the user's own clone, not a process.
+>      - Fixed rule 2: it needs no elevation.
+>      - It stages, commits and pushes nothing.
+>    - **The personal PC cannot reach the clean-up.**
+>      - That PC follows the procedure as it is at `e17cd5b`, which has no clean-up (`:95`, `:106`). `e17cd5b` holds no file under `step1/`: `git ls-tree` printed nothing.
+>      - The block runs before step 1, before any of a run's evidence exists.
+>      - Acceptance 9 stops any `Remove-Item` of `step1` in step 12.
+>      - What is left is a label-only guard if the owner pastes step 0 again partway through a run (advice A3).
+>
+> 3. **The move to P0-W4. This holds.**
+>    - The Wave row (`:9`) matches STATUS section 10, STATUS 7.13 (2026-11-30 09:57) and plan 5.3 (P0-W4 at width 2, so 3 with this task).
+>    - **No shared paths.** Plan 4.4 gives P0-W4-T1 15 paths and P0-W4-T2 4 paths; this task has 3. Across the 22 paths none repeats. The counts in `:32` (six under `src/submeter/`, eight under `tests/`, plus `platform_check.py`) are exact.
+>    - **Depends on:** P0-W1-T2 was merged at `e17cd5b`, an earlier wave.
+>    - **Sharing two files with P0-W4-T1 is safe as the card handles it (`:175`).**
+>      - P0-W4-T1's plan entry (`PLAN.md:410`) and its card change only the None-CPU skip in the reconciliation check and the pid file (`files.py:254-256,274`). They change neither printed line and not `ensure()`.
+>      - The builder reads both files at B and reports any difference rather than adapting to them.
+>      - `test_the_procedure_runs_the_summary_on_the_files_it_writes` turns red on main if either printed line changes.
+>
+> 4. **The rest of prompt 3.3 for a new card. This holds.**
+>    - The headings are the same as `TEMPLATE.md`, in order.
+>    - Owns equals the STATUS section 10 row.
+>    - The card has no CR line endings (count 0).
+>    - Gate evidence is P0.2 (a), P0.3 and P0.4, as on P0-O1.
+>    - The card contradicts no ruling. On R100, "no other user" holds: `windows-priorities.md:77` says the folder list "admits only the current user and administrators", and OWNER RIGHTS stands for the folder's owner.
+>    - The plan and prompt one-line hunks are unchanged since round 2.
+>
+> 5. **Size.** The card is consistent: `:13` and `:181` both say up to about 750 changed lines pass check 5. My advice is below (A1).
+>
+> 6. **Files and merge.**
+>    - `git diff --name-only origin/main...origin/plan/p0-w3-t4-card` lists exactly `docs/PLAN.md`, `docs/tasks/P0-W3-T4.md` and `prompts/02-orchestration-prompt.md`. Numstat is 1/1, 210/0 and 1/1.
+>    - `git diff 77346b7 80a2364 --stat` shows only the card (20 lines added, 18 removed), and `77346b7` is an ancestor of the tip.
+>    - **I could not run `git merge-tree --write-tree`: a hook blocked it.** Instead I found the merge base `1469db0`. `git diff --stat 1469db0 origin/main` over the three files printed nothing, so main has not touched them since the branch started and the merge is clean.
+>
+> **Advice (not defects)**
+>
+> - **A1. Raise the size limit.** 750 equals the top of the estimate, and the estimate has risen every round (450-600, then 600-680, 650-720, now 680-750). PD-001 and PD-004 also overran, at 989 and 1294 lines. I would name about 900 so that check 5 does not force the split at review that PD-005 was written to avoid.
+> - **A2. Restarts on the work PC.** Step 0's `git status --short  # must print nothing` (procedure line 23) is false on any restart there, because the clean-up leaves deleted or modified tracked files. The procedure itself sends the owner back to the start (line 65 and the integrity reason at `:80`). Step 0 could say that on a restart the status lists only paths under `step1/`.
+> - **A3. Run the clean-up once per run.** Say it runs only at the start of a run, never when step 0 is pasted again to continue after the window closes. You could also guard it in code, for example go on only when `git ls-files docs/review/ground-windows/step1` prints something. That makes it impossible to run on the personal PC at `e17cd5b`, not just labelled.
+> - **A4. Clean the work PC's clone afterwards.** The ending leaves tracked files deleted or modified. Later work-PC runs (P0-O2 at G0, the step-4 check runs) start from a clean-status check. The ending could allow `git restore` and `git clean` limited to that folder once the words are given; neither stages, commits nor pushes.
+> - **A5. STATUS at merge.**
+>   - Three places still say 650 to 720: the 3.1 row, the section 10 row and PD-005. PD-005 also still says tests 370 to 410 and procedure about 50. Change them to 680 to 750, 390 to 430 and about 60, because plan 3.1's third case needs the card and the section 10 row to agree.
+>   - Add the 7.3 rows for CQ-14 and CQ-18 to CQ-23. CQ-21's row should name OWNER RIGHTS and line 243 (the second half of round 2's defect 5).
+> - **A6. A stale line reference.** `files.py:124` (`:104`) will move at B, because P0-W3-T1 takes the minute folder out of `ensure()`. The builder should find the `mkdir(0o700` line by its text.
+> - **A7. When a break would show.** The lead's checks after each merge run on Linux. So a change to `ensure()` would show in the CI-W-only test only at verify (prompt 5.6), after the push. P0-W4-T1's plan entry does not touch `ensure()`, so the risk is low.
+>
+> **What I ran**
+>
+> All in `/code/submeter-pc-monitor/submeter-pc-monitor-extract/.claude/worktrees/agent-a9aad111419a95d60`: `git fetch origin`, `git rev-parse`, `git log`, `git diff` (`--name-only`, `--stat`, `--numstat`, `-U0`), `git show`, `git grep`, `git ls-tree`, `git merge-base` (including `--is-ancestor`) and `git status`. I also used `grep`/`sed` on copies of `STATUS.md`, `PLAN.md` and the prompt under `/tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/e30c85d1-93b4-43e1-8c9b-a29f17355ddf/scratchpad/`. A hook blocked `git merge-tree` and `git -C`; I reran what I needed in other forms. I changed no repository file, committed nothing, pushed nothing, and did not touch your checkout.
