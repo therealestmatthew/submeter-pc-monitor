@@ -4,6 +4,11 @@ Every record is frozen and rejects unknown fields, so it cannot be changed
 after it is made and a misspelt field fails loudly instead of being dropped.
 These classes are the contract between the collector, the server and the CLI.
 Nothing here does any work; behaviour lives in the modules that use them.
+
+A field for a metric the system may not deliver is optional, and None means
+unavailable, never zero. A figure kept per logical core is a tuple indexed by
+logical processor. A figure kept per GPU engine type or per adapter is a tuple
+of (name, value) pairs sorted by name, because a frozen record holds no dict.
 """
 
 from __future__ import annotations
@@ -11,6 +16,10 @@ from __future__ import annotations
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
+
+type PerCore = tuple[float, ...]
+type ByEngine = tuple[tuple[str, float], ...]
+type ByAdapter = tuple[tuple[str, int], ...]
 
 
 class Record(BaseModel):
@@ -23,6 +32,7 @@ class Availability(StrEnum):
     FULL = "full"
     PARTIAL = "partial"
     UNAVAILABLE = "unavailable"
+    OPAQUE = "opaque"  # one process holds work it does not show, such as the WSL2 VM
 
 
 class AccountingSource(StrEnum):
@@ -84,15 +94,39 @@ class ProcessCounters(Record):
     memory_bytes: int
     threads: int | None = None
     restricted: bool = False
+    handles: int | None = None
+    system_process: bool | None = None  # the kernel's own work: System on Windows, kthreads
+    memory_total_unit_bytes: int | None = None  # USS, or PSS on Linux: adds across processes
+    memory_total_unit_read_at: float | None = None  # wall-clock time of that slow reading
+    gpu_engine_busy_s: ByEngine | None = None  # cumulative busy seconds per engine type
 
 
 class SystemCounters(Record):
-    """Machine-wide counters. cpu_busy_s is cumulative, one entry per logical core."""
+    """Machine-wide counters and gauges. Every per-core tuple has one entry per logical core.
+
+    The seconds, page counts and GPU busy seconds are cumulative; the rest are gauges read now.
+    """
 
     logical_cores: int
-    cpu_busy_s: tuple[float, ...]
+    cpu_busy_s: PerCore
     memory_total_bytes: int
     memory_available_bytes: int
+    cpu_idle_s: PerCore | None = None
+    cpu_interrupt_s: PerCore | None = None
+    cpu_dpc_s: PerCore | None = None  # deferred procedure calls; Windows only
+    cpu_frequency_mhz: PerCore | None = None
+    cpu_base_frequency_mhz: PerCore | None = None
+    commit_used_bytes: int | None = None
+    commit_limit_bytes: int | None = None
+    page_reads: int | None = None  # read operations from the paging files, cumulative
+    page_writes: int | None = None  # write operations to the paging files, cumulative
+    disk_queue_length: float | None = None
+    disk_latency_s: float | None = None  # mean time per transfer
+    run_queue: int | None = None  # threads ready to run and waiting for a core
+    on_battery: bool | None = None
+    gpu_engine_busy_s: ByEngine | None = None
+    vram_used_bytes: ByAdapter | None = None
+    vram_total_bytes: ByAdapter | None = None
 
 
 class Snapshot(Record):
@@ -121,10 +155,19 @@ class ProcessSample(Record):
     threads: int | None
     first_seen: bool
     restricted: bool
+    handles: int | None = None
+    system_process: bool | None = None
+    memory_total_unit_bytes: int | None = None  # a gauge, as last read, not a delta
+    memory_total_unit_read_at: float | None = None
+    gpu_engine_busy_s: ByEngine | None = None  # busy seconds per engine type in this interval
 
 
 class SampleBatch(Record):
-    """One interval of the whole machine. When gap is true the interval was not observed."""
+    """One interval of the whole machine. When gap is true the interval was not observed.
+
+    cpu_busy_s is the machine's busy seconds summed over its cores; cpu_busy_per_core_s holds
+    the same seconds per logical core.
+    """
 
     taken_at: float
     interval_s: float
@@ -134,10 +177,20 @@ class SampleBatch(Record):
     logical_cores: int
     cpu_busy_s: float
     memory_available_bytes: int
+    cpu_busy_per_core_s: PerCore | None = None
+    awake_s: float | None = None  # growth of the clock that stops during suspend
+    capped_deltas: int | None = None  # deltas cut to interval_s x logical_cores
+    start_unread_processes: int | None = None  # processes left out: no start time, no key
+    clock_step: bool | None = None  # the wall clock stepped during this interval
+    expected_interval_s: float | None = None  # the cadence the sampler was asked for
 
 
 class WorkloadSample(Record):
-    """One workload's totals for one interval, ready to store."""
+    """One workload's totals for one interval, ready to store.
+
+    A *_missing count is the number of the workload's processes with no reading of that figure,
+    so a sum over the rest is partial.
+    """
 
     taken_at: float
     interval_s: float
@@ -149,6 +202,14 @@ class WorkloadSample(Record):
     io_write_bytes: int
     processes: int
     started: int
+    gap: bool = False
+    awake_s: float | None = None
+    memory_total_unit_bytes: int | None = None
+    memory_total_unit_age_s: float | None = None  # age of the oldest reading in that sum
+    gpu_engine_busy_s: ByEngine | None = None
+    io_missing: int | None = None
+    memory_missing: int | None = None  # processes with no total-unit reading
+    gpu_missing: int | None = None
 
 
 class Bucket(Record):
@@ -180,6 +241,12 @@ class Bucket(Record):
     interval_min_s: float | None
     interval_max_s: float | None
     epoch: int
+    awake_s: float | None = None
+    memory_total_unit_max: int | None = None
+    memory_total_unit_mean: float | None = None
+    memory_total_unit_age_s: float | None = None  # age of the oldest reading the bucket used
+    gpu_engine_percent_max: ByEngine | None = None
+    gpu_engine_percent_mean: ByEngine | None = None
 
 
 class Finding(Record):
@@ -196,9 +263,12 @@ class Finding(Record):
 
 class GroupTotals(Record):
     """What the kernel counted for one tagged group over one interval. The I/O is None when
-    the group cannot report it."""
+    the group cannot report it. The peak commit is never current memory and never added to it."""
 
     cpu_s: float
     io_read_bytes: int | None
     io_write_bytes: int | None
     processes: int
+    processes_started: int | None = None
+    processes_active: int | None = None
+    peak_commit_bytes: int | None = None
