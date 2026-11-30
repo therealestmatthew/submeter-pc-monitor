@@ -9,7 +9,7 @@ is the median absolute deviation scaled to match a standard deviation. Both
 tolerate outliers, so one bad day does not widen the range.
 
 These functions take plain numbers. The detectors that call them decide which
-tier the numbers come from: minute buckets for the hourly check, daily
+tier the numbers come from: raw workload rows for the leak check, daily
 minimums of hourly buckets for the slow one.
 """
 

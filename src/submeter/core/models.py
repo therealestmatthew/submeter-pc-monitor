@@ -59,7 +59,6 @@ class Confidence(StrEnum):
 
 class Tier(StrEnum):
     RAW = "raw"
-    MINUTE = "minute"
     HOUR = "hour"
 
 

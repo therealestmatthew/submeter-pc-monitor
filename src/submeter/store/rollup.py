@@ -6,8 +6,8 @@ memory, and how many seconds it really covers. That is enough to merge any
 number of buckets exactly: a week's CPU-hours is a sum of sums, and a week's
 95th percentile is read from merged bins.
 
-The same functions build minute buckets from raw samples and hourly buckets
-from minute buckets. Nothing here touches a file.
+The same functions build hourly buckets from raw samples, and merge() combines
+buckets into wider steps. Nothing here touches a file.
 """
 
 from __future__ import annotations

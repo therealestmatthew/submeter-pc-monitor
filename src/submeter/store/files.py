@@ -1,10 +1,9 @@
 """Where every file lives, what it is called, and when it has expired.
 
-Data that expires together lives in a file together: one raw file per UTC day,
-one minute file per ISO week, one history file. Retention is then a file
-delete. This module owns the names and locations, so no other module builds a
-path by hand, and it provides the lock that stops two copies of a program
-running at once.
+Data that expires together lives in a file together: one raw file per UTC day
+and one history file. Retention is then a file delete. This module owns the
+names and locations, so no other module builds a path by hand, and it provides
+the lock that stops two copies of a program running at once.
 
 SUBMETER_HOME moves everything under one folder, which is what tests and
 portable installs use.
@@ -76,10 +75,6 @@ class FileMap:
         return self.data_dir / "raw"
 
     @property
-    def minute_dir(self) -> Path:
-        return self.data_dir / "minute"
-
-    @property
     def history_file(self) -> Path:
         return self.data_dir / "history.db"
 
@@ -105,10 +100,6 @@ class FileMap:
     def raw_file(self, day: date) -> Path:
         return self.raw_dir / f"{day.isoformat()}.db"
 
-    def minute_file(self, day: date) -> Path:
-        year, week, _ = day.isocalendar()
-        return self.minute_dir / f"{year}-W{week:02d}.db"
-
     def ensure(self) -> None:
         """Create every directory. Safe to call at each start."""
         for folder in (
@@ -116,7 +107,6 @@ class FileMap:
             self.data_dir,
             self.state_dir,
             self.raw_dir,
-            self.minute_dir,
             self.backups_dir,
             self.runs_dir,
             self.logs_dir,
@@ -156,19 +146,6 @@ class FileMap:
                 expired += [*(side for side in sides if side.exists()), path]
         return expired
 
-    def expired_minute(self, now: float, retention_s: float) -> list[Path]:
-        """Minute files whose whole week ended more than retention_s ago, oldest first."""
-        expired = []
-        for path in sorted(self.minute_dir.glob("*.db")):
-            try:
-                year, week = path.stem.split("-W")
-                monday = date.fromisocalendar(int(year), int(week), 1)
-            except ValueError:
-                continue
-            if now - _end_of(monday, 7) > retention_s:
-                expired.append(path)
-        return expired
-
     def disk_use(self) -> dict[str, int]:
         """Bytes on disk per kind of file, for `submeter store status` and the budget."""
 
@@ -177,7 +154,6 @@ class FileMap:
 
         return {
             "raw": size(self.raw_dir, "*.db*"),
-            "minute": size(self.minute_dir, "*.db*"),
             "history": size(self.data_dir, "history.db*"),
             "backups": size(self.backups_dir, "*.db"),
             "logs": size(self.logs_dir, "*.log*"),
