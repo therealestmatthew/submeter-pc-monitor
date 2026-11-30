@@ -74,6 +74,15 @@ def test_hot_and_cold_sets_are_removed(tmp_path: Path) -> None:
     assert not hasattr(sampler, "hot_keys")
 
 
+# ---- R145: no minute tier --------------------------------------------------------------------
+def test_retention_minute_is_refused(tmp_path: Path) -> None:
+    file = tmp_path / "submeter.toml"
+    file.write_text('[storage.retention]\nminute = "30d"\n')
+    with pytest.raises(ConfigError) as caught:
+        load_settings(file)
+    assert any(problem.startswith("storage.retention.minute:") for problem in caught.value.problems)
+
+
 # ---- R106: workload names --------------------------------------------------------------------
 def test_workload_names_are_checked() -> None:
     for name in ("system", "<b>x</b>", "../x"):
