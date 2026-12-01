@@ -473,3 +473,98 @@ The change: branch `plan/rust-transition`, the one file `docs/proposals/rust-col
 > - `git archive origin/main` into the scratchpad, then `grep`, `sed` and `python3 -I` on those copies. I used the copies to compare citations, the two quotations' bytes, the named tests, the wave widths and the Owns lines.
 >
 > I changed no file in the repository, committed nothing, pushed nothing, and did not touch the lead's checkout. The only files I wrote are read-only copies under `/tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/e30c85d1-93b4-43e1-8c9b-a29f17355ddf/scratchpad/`.
+
+## Round 5
+
+- Reviewer agent id: a9ede5a8ce9c4e6b9
+- Date: 2026-12-01
+- Branch tip read: `25632f5cc5e15f0344e1dbc201391671f85c312b`
+- Verdict: CHANGES
+- Reply (word for word):
+
+> CHANGES
+>
+> The proposal is now at round 5, branch tip 25632f5. All three defects from round 4 are fixed as directed, and the advice the writer took is true against origin/main 77c5ae3. Two new defects remain. Line numbers are at 25632f5.
+>
+> 1. **`docs/proposals/rust-collector-transition.md:17`: the status line is now false.**
+>    - It still says "round 4, revised 2026-12-01 after plan review 005 round 3".
+>    - This round's commit is "25632f5 Revise the Rust proposal after plan review 005 round 4" (`git log origin/main..origin/plan/rust-transition`).
+>    - The diff 55636bb..25632f5 leaves `:17` unchanged.
+>    - Fix: "round 5, revised 2026-12-01 after plan review 005 round 4".
+>
+> 2. **`:225`, `:447`, `:506`: the skip count that option (a) adds is a figure from the work PC, which plan 3.1 and the owner's standing rule keep out of the repository. The proposal names only the one-word departure.**
+>    - Plan 3.1 (`docs/PLAN.md:230` on main) says: "Nothing is ever committed or pushed from the work PC: no file, figure or copied text from it enters the repository". It also says: "A figure with no pass mark (the restricted share of P0.5) comes from the personal PC only."
+>    - `docs/STATUS.md` 7.10 records this as "the owner's standing rule": "No file, figure or copied text from that machine enters the repository."
+>    - The lead records the owner's words in `docs/STATUS.md`. So "the owner's word for pytest then comes with the count of skipped tests" (`:225`; also `:447` "Second, ... a count of skipped tests"; `:506`) puts a figure from the work PC into the repository.
+>    - `:225` and `:506` call this only "beyond plan 3.1's one word per saved check"; `:447` makes the count the second thing option (a) agrees to, citing item 16. None of them says that it departs from the figure rule or from 7.10.
+>    - The owner needs this to judge option (a).
+>    - Fix, either of these:
+>      - (i) Keep one word. The owner answers "pass" only if pytest exits 0 and every SKIPPED line gives the decision 9 (a) reason. The set of Rust-dependent tests is known from the repository, CI and the personal PC, so the lead can list it in `docs/STATUS.md` section 12 without a figure from the work PC.
+>      - (ii) Keep the count, and say at `:225`, `:447` and item 16 that it is a figure from the work PC, which plan 3.1 and the owner's standing rule of 7.10 exclude, so it needs the owner's explicit yes.
+>
+> **Checklist**
+>
+> 1. **Round 4 defect 1: holds.**
+>    - Case A no longer states where the approval, scaffold and probe go. `:175` says that "When the toolchain and crates are approved, and where RS-W0-T1's scaffold and probe go, are part of the replanning", and that if they come before the replanned P2 is approved, "they fall in P1, and P1 changes".
+>    - The other statements about P1 now carry the same qualification:
+>      - `:61`: "P1 is built as planned whatever it says, unless the replanning of case A places the Rust scaffold there (5.2)";
+>      - `:170`: "P1 follows as planned, unless the replanning places the Rust scaffold in it (below)";
+>      - `:169`: "P1 goes on", which is the plan's quotation of `:2765`, still true.
+>    - Decision 9 (`:441`) and decision 14 (`:456`) agree.
+>    - A grep for P1 lines containing "as planned" or "scaffold" finds only `:61`, `:170` and `:175`. None says both "built as planned" without qualification and that the scaffold goes into P1.
+> 2. **Round 4 defect 2: holds.**
+>    - `:173` (case A) and `:198` (case B) both say "P3-W1 and P5-W1 are full. Where these readers go is part of the replanning, and any extra wave would count under stop rule 9."
+>    - I grepped the whole document for the case names, 5.2 and 5.3, "extra wave", "waves beyond", "an extra" and "each phase needs". No task, wave, session or agent-run figure is attached to case A or B.
+>    - The only extra-wave mentions are version 1 measures (`:131`, `:139`, `:141`, `:426`, `:430`) and the statements that no count is given (`:158`, `:200`, `:482`).
+> 3. **Round 4 defect 3: holds as the lead directed. The rule is consistent with S2 and with stop rules 4 and 5, but not fully with plan 3.1 (defect 2).**
+>    - Marked as the proposal's own: `:218` "The proposal's own suggestion, not a plan rule".
+>    - Skips only under 9 (a), with that choice as the reason: `:218`, reason "the owner's ruling: no Rust toolchain on the work PC, decision 9 (a)".
+>    - Fails everywhere else: `:219` names the personal PC, CI, and the work PC under (b) and (c); `:226` repeats it for (b) and (c).
+>    - Needs a ruling under S2: `:221`. S2 is found by its text at `docs/PLAN.md:2158` on main, and the citation is correct. Its list of reasons ends "or an owner ruling recorded in `docs/STATUS.md`", and its last sentence asks that new skips be listed in `docs/STATUS.md`, which `:225` does.
+>    - Skip count beyond plan 3.1's one word: `:225`, with `docs/PLAN.md:230` correct ("The check run's words are pass or fail for each saved check").
+>    - In decision 9 (a): `:447`. In section 9: item 16 at `:506`.
+>    - Stop rules 4 and 5 hold under every option (`:227`). A blocked `cargo` that is still found fails rather than skips. Prompt `:58-59` is correct.
+>    - Plan 3.1: the figure rule in the same paragraph is not addressed (defect 2).
+> 4. **The advice taken introduced nothing false, apart from the stale `:17` (defect 1).**
+>    - **Base:** `:21` says lines were "last checked against `main` at `77c5ae3`", which is origin/main.
+>    - **How main moved:** since 6583c34 and 79777df, `docs/PLAN.md` changed only at `:376-1916` (content only, no line shift) and gained a line at 2510. `src`, `tests`, `prompts` and `AGENTS.md` are unchanged.
+>    - **Plan citations:** every `docs/PLAN.md` citation at or above 2510 was moved by one. I checked 26 changed citations against main and all are correct:
+>      - `:2763-2780`, `:2700-2780` (8.2 heading at 2700);
+>      - `:3437` (10.3 item 2), `:2765` (both quotations byte-exact), `:2767-2775`, `:2775-2780` (the quoted sentence exact at 2775);
+>      - `:2777` ("built on the Windows runner"), `:2778`, `:2780` ("only if C1 stands"), `:2770-2771`, `:2771`, `:2810` (K20);
+>      - `:3305` (quotation exact), `:3300`, `:2555`, `:2599`, `:3340`;
+>      - `:2712`, `:2713`, `:2743`, `:2789` (K4), `:3323`, `:3312-3317`.
+>    - **The nine `docs/14` ranges:**
+>      - `:224-241` is redact, `:243-256` base and `:258-281` psutil_provider;
+>      - `:283-303` is sampler and `:305-328` rules, with `:313-321` inside it;
+>      - `:353-377` is raw, with `:361-364` and `:369` inside it.
+>      - Each starts at its heading and ends before the next.
+>    - **The `submeter` path:** `:97` and `:146` now say it is passed in an environment variable because of V7, which agrees with V7 (`:143`) and is listed in 2.3's "In".
+>    - **Entry condition:** `:209` "From RS-W1 on ... RS-O1 itself runs after RS-W0" agrees with `:236`.
+>    - **Personal-PC stop:** `:246` marks it as the proposal's own rule. Stop rules 4 and 5 name only the work computer (prompt `:58-59`).
+>    - **Golden rows:** `:270` "RS-W1-T2's golden rows, compared with RS-W1-T1's tool" matches `:253-254`.
+>    - **RS-W6-T1's inputs:** `:310` adds RS-W5-T3 and T4, both earlier.
+>    - **23-task variant:** `:7` agrees with `:475`.
+> 5. **Nothing else changed: holds.**
+>    - In the task tables, the diff touches only RS-W3-T1's Tests-first cell (`:270`). In the ownership and order table it touches only RS-W6's "uses" cell (`:310`).
+>    - The other changed table rows are citation updates in 2.2 and in contract items 2, 3, 8 and 15, plus V10's wording.
+>    - No figure of the worked case changed: the estimate table, 53 to 75, 3 h 50 min and the 23-task figures 55 to 78 are all as before.
+>    - Decisions 1 to 16 and section 9 items 1 to 16 all exist and resolve wherever cited, including the new item 16, cited at `:225` and `:447`, and section 5.4's "Running Rust from Python tests" at `:215`, cited at `:178`.
+> 6. **One file, no CR: holds.**
+>    - `git diff --name-only origin/main...origin/plan/rust-transition` lists only `docs/proposals/rust-collector-transition.md`.
+>    - The file has 0 CR bytes, 506 LF and ends with LF.
+>    - The branch adds 25632f5 on top of 55636bb.
+>
+> **Advice (not defects)**
+>
+> - **`:218-219`: how a test knows where it runs.** Finding `cargo` absent cannot tell the work PC under option (a) from any other machine. Name the signal, for example an environment variable that the owner sets only on the work PC, and leave its details to RS-W0-T1's card. Otherwise "everywhere else fails" cannot be built.
+> - **`:97`, `:146`: handing the path over at install.** Under C2, `daemon install` registers a scheduled task (`docs/PLAN.md:2002`). A Task Scheduler action has a program, arguments and a working folder, but no environment variables (to verify). Since V7 rules out arguments, say how `install` delivers the variable, or mark it to verify in RS-W5-T2.
+> - **`:178`: the skip in case A.** It points to 5.4, whose skip reason names decision 9 (a), an option for phase RS. In case A the ruling would be one the replanning asks for. Saying so would avoid reading 9 (a) as applying in version 1.
+>
+> **What I ran**
+>
+> - `git fetch origin`, `git rev-parse`, `git log`, `git diff` (55636bb..25632f5, `--stat`, `--name-only`, and `-U0` hunks of `docs/PLAN.md` since 6583c34 and 79777df), `git merge-base` and `git show`.
+> - `git show` wrote copies of the proposal and of main's `docs/PLAN.md`, `docs/14-baseline-modules.md`, `docs/STATUS.md`, `prompts/02-orchestration-prompt.md` and `docs/tasks/plan-review-005.md` into `/tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/e30c85d1-93b4-43e1-8c9b-a29f17355ddf/scratchpad/r5/`.
+> - I checked those copies with `python3 -I` for the cited lines, the quotations, the headings, the grep for counts and the CR count.
+>
+> I changed no file in the repository, committed nothing, pushed nothing, and did not touch the lead's checkout.
