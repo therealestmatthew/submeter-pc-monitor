@@ -175,3 +175,87 @@ The change: branch `plan/p0-w3-t4-advice`, the one file `docs/tasks/P0-W3-T4.md`
 > - The CR count with `tr`.
 >
 > A hook blocked one combined command, so I ran its parts separately. I changed no file, and committed and pushed nothing.
+
+## Round 3
+
+- Reviewer agent id: a1e57af369840e07e
+- Date: 2026-12-01
+- Branch tip read: `38e64bca9564e712aeb447b9fd0f7838b0a0920d`
+- Verdict: PASS
+- Reply (word for word):
+
+> PASS
+>
+> The third commit fixes round 2's defect and adds no new defect to the card. Line numbers below are at the branch tip `38e64bc`, in `docs/tasks/P0-W3-T4.md`.
+>
+> **Checklist**
+>
+> 1. **Round 2's defect is answered: holds.** All five places now agree on when the restore lines run and where the words `git restore` and `git clean` may appear.
+>    - **Step 0's restart note (`:107`).** The restore lines run at the start of a restart, when the earlier attempt's output is thrown away, and never when continuing a run after the window closed. They run from the repository root, before `git switch --detach`. The note must use the fixed phrase `restore lines` and must not contain either git command word.
+>    - **The clean-up (`:108`).** It runs once at the start of a run and never when continuing. That matches the note's restart and continue cases.
+>    - **The work-PC ending (`:113`).** The lines run "only after the owner has given every word to the lead, or at the start of a restart, as step 0 says". That is the wording round 2 asked for. The ending's own prose says "the restore lines" and keeps the two command words inside the fenced block.
+>    - **`test_the_work_pc_path_commits_nothing` (`:140`).** Every `git restore` or `git clean` line must sit in a fenced block between the step 11 and step 12 headings. Step 0 must contain `restore lines`.
+>    - **Acceptance 9 (`:157`).** It makes the same two checks with `grep`.
+>    - No line of the card still says "only after the words are given" without the restart case.
+>
+> 2. **The new restart-note check: holds.**
+>    - **No accidental match today.** `git show origin/main:docs/review/ground-windows/step1-procedure.md | grep -n -i -E 'restore|clean'` prints nothing. So nothing in step 0 at B, and nothing else the card requires in step 0, contains the phrase.
+>      - The `git status` comment uses "on a restart (any run after the clean-up below has run once)".
+>      - The clean-up text and the checkout text have no such phrase.
+>    - **No accidental break.** The note has to mention `git switch --detach`. That does not match `git (add|commit|push|switch -c)`, because `switch --` is not `switch -c`.
+>    - **Prose stays on one line.** The procedure keeps each paragraph on one line, so the phrase cannot be split across two lines.
+>    - **The grep is a command with expected output.** `grep -n -E '^## (0|1)\.|restore lines'` should give at least one `restore lines` line between `## 0.` and `## 1.`. `^## 1\.` does not match `## 10.`, `## 11.` or `## 12.`.
+>    - **Tried on a sample procedure.** I piped a sample through `printf` (no file written):
+>      - With the note: `1:## 0.`, then `2:…restore lines…`, then `11:## 1.`. Pass.
+>      - With the note line removed: `1:## 0.`, then `10:## 1.`. The only other match is the ending's "The restore lines" at line 13, after `## 1.`. Fail, as it should.
+>
+> 3. **Fixed and standing rules: hold.**
+>    - **Nothing leaves the work PC.** Nothing there stages, commits or pushes:
+>      - `git ls-files` only reads.
+>      - `git restore` without `--staged` writes only the working tree.
+>      - `git clean -f -d` has no `-x`, so it leaves ignored files alone.
+>    - **No elevation and no process changes.**
+>    - **Every path is limited to `step1`.** Every path given to these commands is `docs/review/ground-windows/step1` (or the same path with backslashes). Round 1 showed it does not match the sibling `step1-procedure.md`. Run from anywhere other than the repository root, the relative path matches nothing.
+>    - **The personal PC cannot reach these lines.**
+>      - Its run uses the procedure at `e17cd5b`, which has no restart note, no clean-up and no restore lines. `git show origin/main:…step1-procedure.md | grep -n -i -E 'restore|clean'` prints nothing, and its headings run from `## 0.` to `## 11.` with no `## 12.`.
+>      - In the new procedure, the note sits in step 0's work-PC text and the restore lines sit between `## 11.` and `## 12.`, which the personal PC skips by going from step 10 to step 12.
+>
+> 4. **Nothing else in the card became false: holds.** I read the whole card for contradictions.
+>    - **Tests.** There are still 16 rows (`:126`–`:141`). The new check is an extra assertion inside an existing test, so the counts stand: 16 on CI-W, and on CI-L 15 run and 1 is skipped (`:143`, `:149`). The "Fails at B" column of `:140` is still true.
+>    - **Acceptance 1 to 10.** Each is still a command with expected output. Acceptance 8 still holds because the restart note is new prose, which never matches `^-[^-]`.
+>    - **Rules, Questions and size.** `:166`–`:175` are not contradicted. The Size row and CQ-18 (`:13`, `:181`) agree: 230–260 + 395–435 + about 75 makes about 700 to 770. Up to about 900 pass the size check, about 100 to 170 lines over L.
+>    - **The base did not move.** `git diff --stat 8bae25b^ origin/main -- docs/tasks/P0-W3-T4.md docs/review/ground-windows/step1-procedure.md` prints nothing, so the branch's base still matches origin/main for both files.
+>
+> 5. **Files and line endings: hold.**
+>    - `git diff --name-only origin/main...origin/plan/p0-w3-t4-advice` lists only `docs/tasks/P0-W3-T4.md`; numstat is 12/12.
+>    - There are three commits: `8bae25b`, `7f1a50e` and `38e64bc`.
+>    - `git show 38e64bc:docs/tasks/P0-W3-T4.md | tr -cd '\r' | wc -c` prints 0.
+>
+> **Advice (not defects)**
+>
+> - **A. `:166` (Rules, fixed rule 1)** still says "optionally after the words are given, restore that folder". It does not say "only", so it is not false, but it leaves out the restart case. Adding "or at the start of a restart" would match `:113`.
+> - **B. `:95` (Provides, the procedure)** lists step 0's changes as "the checkout per machine, and the work PC's removal of the files already in `step1/`". It could also name the restart note and the `git status` comment.
+> - **C. The check for `restore lines` is case-sensitive** (the test as written, and `grep` without `-i`). A builder who starts a sentence with "Restore lines" would fail it. `:107` already fixes the lower-case phrase. Saying "in lower case" would remove the doubt.
+> - **D. "(procedure line 10)" in `:107` and `:113`** points the builder to the rule. The procedure's own text should not copy that line number, because Work 3's new opening may move it. It could say "as the rules for every step say" instead.
+> - **E. The `git status` comment (`:107`)** now prints nothing on almost every restart, because the restore lines run first. "Lists only paths under `step1/`" still covers that case, so this only repeats round 2's advice.
+>
+> **What the lead must change in `git show origin/main:docs/STATUS.md` at merge, so the size figures agree with the card**
+>
+> - **Line 49** (the section 3.1 row): "about 680 to 750 changed lines estimated (650 to 720 before round 3 of plan review 004)" becomes about 700 to 770 (680 to 750 before the follow-up). Optionally add "up to about 900 pass check 5".
+> - **Line 236** (CQ-18):
+>   - "(about 650 to 720 changed lines, and about 680 to 750 in round 3)": add "about 700 to 770 after the follow-up".
+>   - "lets up to about 750 changed lines pass": change 750 to 900.
+> - **Line 438** (PD-005), four places:
+>   - "After round 3 the card's estimate is about 680 to 750 (script 230 to 260, tests 390 to 430, procedure about 60)": add the follow-up's figures, about 700 to 770 (script 230 to 260, tests 395 to 435, procedure about 75).
+>   - "up to about 750 changed lines pass check 5 of prompt 3.5": change 750 to 900.
+>   - "to save roughly 50 to 150 lines over L": change to 100 to 170 (at 700 to 770).
+>   - The closing "taken up in a follow-up change to the card (section 7.13)": record the merge and its commit.
+> - **Line 444** (the section 10 row): "about 680 to 750 changed lines, of which up to about 750 pass" becomes about 700 to 770, of which up to about 900 pass.
+> - **Line 107** (the `plan/p0-w3-t4-advice` branch row) has no size figure, but its "not merged … revising it for round 3" needs the usual merge record.
+>
+> **What I ran:**
+> - `git fetch origin`, then `rev-parse`, `log`, `diff` (`--name-only`, `--numstat`, `--stat`, `--word-diff`, `-U0`) over `origin/main...origin/plan/p0-w3-t4-advice` and `7f1a50e..38e64bc`.
+> - `git show` of the card at the tip, of `docs/tasks/plan-review-006.md`, of the procedure on origin/main (read with `sed` and `grep`) and of `docs/STATUS.md` (read with `grep` and `sed`).
+> - The CR count with `tr`, and the `grep` simulation on text piped through `printf`.
+>
+> A hook blocked three commands: one that wrote into the scratchpad, one combined command, and one that used `merge-base`. I ran their parts separately without writing files, and found the base with `8bae25b^` instead. I changed no file, and committed and pushed nothing. The only file read is `docs/tasks/P0-W3-T4.md` on `origin/plan/p0-w3-t4-advice`.
