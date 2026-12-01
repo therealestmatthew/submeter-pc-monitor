@@ -346,3 +346,130 @@ The change: branch `plan/rust-transition`, the one file `docs/proposals/rust-col
 > - `:298`: RS-O2 on the personal PC is the probe (80 min) plus the soak, which the plan counts at up to 1 h attended. That is about 2 h 20 min, not 2 h.
 >
 > **What I ran:** `git fetch origin`, `git rev-parse`, `git log`, `git diff` (`--stat` and `--name-only`), `git show`, `git grep` and `git ls-tree`. I also ran `grep`, `sed`, `awk` and a small byte-comparison script on copies in `/tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/e30c85d1-93b4-43e1-8c9b-a29f17355ddf/scratchpad/r3/`. I changed no file in the repository, committed nothing, pushed nothing, and did not touch the lead's checkout.
+
+## Round 4
+
+- Reviewer agent id: abc1386e9d46abd3b
+- Date: 2026-12-01
+- Branch tip read: `55636bbc6501fc5bf975784394a62b8669735e99`
+- Verdict: CHANGES
+- Reply (word for word):
+
+> CHANGES
+>
+> All six defects from round 3 are fixed. The worked case (case C) checks out: the ownership, the order of the waves and every count are right. Three new defects remain, all small. Two are in the outlines of the earlier cases (cases A and B), one is in the new rule for skipping tests when Rust is missing.
+>
+> 1. **`:174` contradicts `:169`, `:61` and `:438` by stating a timing decision as fact.**
+>    - What `:174` says (case A): "The toolchain and crates would be approved at gate P0. The scaffold and probe of RS-W0-T1 would run before the replanned P2 is approved, in a P1 wave, so P1 would not be built exactly as planned."
+>    - The same outline says at `:169`: "P1 follows as planned".
+>    - `:61` says P1 "is built as planned whatever it says".
+>    - Decision 9 at `:438` says: "In cases A and B the timing is part of the replanning (5.2, 5.3)".
+>    - Plan 8.2 (`docs/PLAN.md:2774-2779`) asks the replanning to cover the dependencies. It does not say when they are approved or where the scaffold goes. So `:174` states as settled a placement that the replanning decides, and the outline contradicts itself.
+>    - Fix: say the toolchain approval and the place of the scaffold and probe are part of the replanning. If the replanning puts them before P2 is approved, they fall in P1 and P1 changes.
+>
+> 2. **`:172` and `:197` keep a wave count for cases A and B, which `:157` says the document does not give, and the count is not established.**
+>    - `:172` (case A): "P3-W1 and P5-W1 are full, so each phase needs an extra wave under stop rule 9."
+>    - `:197` (case B): the Rust Job Object and GPU readers "wait for P3 and P5, with an extra wave in each."
+>    - `:157` says: "No task, wave, session or agent-run count is given for cases A and B."
+>    - The extra waves are not forced. In case A, P2 is replanned anyway, so a Rust Job Object reader can go there. P4-W4's two spare places (`docs/PLAN.md:1268`; its tasks own only `test_gate_p4.py`, `time_cmd.py` and the soak files) are freed because V8 and V10 move to P2 (`:173`). Both are before P5-W2-T2 (`:1365`), which needs the GPU readers.
+>    - In case B, `submeter run` and its groups come from P1, so the Rust group reader need not wait for P3.
+>    - Fix: keep "P3-W1 and P5-W1 are full". Say where these readers go is part of the replanning, and that any extra wave counts under stop rule 9.
+>
+> 3. **`:214-224` and `:444`: the rule that Rust-dependent tests skip when `cargo` is absent conflicts with gate criterion S2 and with plan 3.1's rule for the work PC's results. It is not marked as the proposal's suggestion, and section 9 does not list it.**
+>    - **S2's list of reasons.** S2 (`docs/PLAN.md:2158`) accepts only certain skip reasons: another operating system, "an absent program this section names (node, bash, a Chromium-based browser, a GPU source)", a missing hardware condition, or "an owner ruling recorded in `docs/STATUS.md`". The proposed reason, "no Rust toolchain on this machine" (`:217`), is none of these.
+>    - **Where the skips are recorded.** `:222` sends the work PC's skips into `docs/STATUS.md` section 12, and that section judges reasons by S2 ("each reason names another operating system (S2)").
+>    - **The work PC's words.** `:222` says "The owner reports the skips, and they are not counted as passes". Plan 3.1 (`docs/PLAN.md:230`) says the work PC's "words are pass or fail for each saved check, read from its `exit=` line". A pytest run that exits 0 with skips is read as "pass". So reporting skips is a new step for the work PC. Section 9 item 11 covers more work-PC sessions, not this.
+>    - **Not marked.** Unlike decision 9's options (`:443`) and RS.3's tolerance (`:322`), the rule is not marked as the proposal's own.
+>    - What does hold: the CI guard (`cargo --version` before pytest, `:218`, `:230`) means no CI log can show the skip. The personal PC has the toolchain after RS-O1. A blocked `cargo` that is still found fails rather than skips, so stop rules 4 and 5 are not worked round.
+>    - Fix:
+>      - mark the rule as the proposal's suggestion;
+>      - make the skip reason name the owner's choice of decision 9 (a), which is the owner ruling S2 accepts;
+>      - add to section 9 that the work PC would report a skip count beside its one word for pytest.
+>
+> **Checklist**
+>
+> 1. **Round 3's six defects:** all answered under the scope decision.
+>    - **(1, 2) No count for case A or B:** holds for the summary (`:6-12`), 5.1 (`:157`), the decisions (`:438`, `:448`) and the estimate (`:479`). A search for 18, 28, 29, 31, 33, 36, 45 and 63 finds no case A or B figure. Two exceptions: the extra waves at `:172` and `:197` (my defect 2).
+>      - The extras round 3 named are listed: the Python collector built as well as Rust if kept on Linux or as fallback (`:171`); the Rust work in P3 and P5 (`:172`); V8 (M) and V10 (S) needed in P2 (`:173`).
+>    - **(3) Holds.**
+>      - Case B states its dependencies on P3 and P4 work (`:191-196`): `cli/daemon.py` from P3-W5-T3 (`docs/PLAN.md:1082`), `cli/rules.py` from P3-W3-T4 (`:1006`), and the rollup and `why` from P4-W3-T1 (`:1237`). Each matches the plan.
+>      - In case C, RS-W0-T2 (`:231`) owns `cli/rules.py` and `tests/test_cli_rules.py` if decision 8 is not taken. The variant is stated at `:147`, `:226`, `:301`, `:436` and `:472`.
+>    - **(4) Holds. My own derivation:**
+>      - **Paths:** I listed every Owns line of RS-W0 to RS-W6. No path repeats inside a wave. In RS-W5, T1 owns `program.rs` and `test_rust_collector.py`, T2 owns nine Python paths, T3 owns six soak and kill paths, T4 owns two probe paths. RS-W4-T1 owns the same files as RS-W5-T1, in an earlier wave.
+>      - **Order:** RS-W3-T1 needs RS-W2-T1 (redaction; `raw.py:10`, `:30`, `:195-197`), which is earlier. RS-W2-T2 does not need redaction: `attribution/rules.py` imports nothing from `privacy`. RS-W2-T1 to T4 need only RS-W1-T3's types and RS-W1-T2's cases. RS-W4-T1 needs RS-W2 and RS-W3. RS-W4-T2 to T4 need only the traits. RS-W5 needs RS-W4. RS-W6-T1 needs RS-W5-T1 (GPU wiring, for P5-O1's fixtures) and RS-W5-T3/T4, all earlier.
+>      - **Counts:**
+>        - RS-W0: 1 L.
+>        - RS-W1: 2 M, 1 L.
+>        - RS-W2: 1 M, 3 L.
+>        - RS-W3: 1 M, 3 L.
+>        - RS-W4: 1 M, 3 L.
+>        - RS-W5: 4 M.
+>        - RS-W6: 2 M.
+>        - That is 22 tasks (11 M, 11 L) in 7 waves, and 22+22+7+1+1 = 53 to 22+44+7+1+1 = 75 agent runs.
+>        - Variant with RS-W0-T2: 23 tasks (1 S, 11 M, 11 L), 7 waves, 55 to 78 runs.
+>      - Every place agrees: `:7-8`, `:226`, `:461-474` and `:436` ("one builder session and one or two reviews" = +2 and +3 runs).
+>    - **(5) Holds.**
+>      - Decision 9's options fit case C: (a) at `:444`, (b) at `:445` (+1 h, matching RS-O1's 1 h at `:244`), (c) at `:446` (+3 h = RS-O1 1 h + RS-O2 about 2 h at `:316`).
+>      - Cases A and B say the work-PC question is asked again (`:179`, `:200`, `:448`).
+>      - What the work PC's check run needs under each option is at `:220-224`. The skip itself is my defect 3.
+>    - **(6) Holds.** V8 is M at `:143`, `:173` and `:430`, with the six-file reason against `docs/PLAN.md:228` ("three files or fewer").
+>
+> 2. **The writer's two own choices:**
+>    - **(a) Swapping the bulk provider and the raw writer between RS-W2 and RS-W3:** no dependency breaks. RS-W2-T4 needs only RS-W1-T3's process trait and version 1's Python key, and its test compares with the psutil key. Nothing in RS-W3 uses it. RS-W4-T1 is its first user, and contract 3 (`:108`) and K-R8 (`:407`) were updated to RS-W2-T4.
+>    - **(b) The skip when `cargo` is absent:** not marked as the proposal's suggestion, and not reconciled with S2's list of reasons or with plan 3.1's one-word rule (my defect 3). It agrees with stop rules 4 and 5 (`prompts/02-orchestration-prompt.md:58-59`): no block is turned into a skip, and `:224` keeps the stop.
+>
+> 3. **Outlines:** true against plan 8.2, apart from defects 1 and 2.
+>    - `:161`: P0.9 `:2179`, 10.3 item 2 `:3436`, 7.12 "either machine stops it".
+>    - `:162`: the quotation matches `docs/PLAN.md:2774` exactly; the four headings are at `:2776-2779`.
+>    - `:168`: `:2764`.
+>    - `:171`: "only if C1 stands", `:2779`.
+>    - `:172`: P3-W1 and P5-W1 are 4 builders each (`:885`, `:1307`).
+>    - `:183`: matches `:2764` exactly.
+>    - `:184-189`: correct.
+>    - Nothing else is presented as decided.
+>
+> 4. **The owner's statements, decisions, section 9 and the rules:**
+>    - **Quotations:** I extracted both and compared bytes with `docs/STATUS.md` on origin/main. Both are identical and occur once each: 187 and 202 bytes without the quote marks, the double space included. Marked as "the owner's view, not a decision" (`:33`) and "the owner's statement, not a measurement" (`:359`).
+>    - **Decisions:** every version 1 recommendation is in section 8 with a cost: V1→5, V3→2, V4→3, V5/V6/V7→4, V8→7, V9→6, V10→8. P4-W4's Owns lines (`test_gate_p4.py`, `time_cmd.py`, soak files) do not overlap V8 or V10. P5-W4 owns only `test_gate_p5.py`.
+>    - **Section 9:** complete except the skip reporting (my defect 3).
+>    - **Fixed rules:** no breach. RS-W4-T2 only reads Job Objects. RS-W0-T1's check covers the planted calls and crates. Crate fetching is developer tools downloading code.
+>    - **Single writer:** RS-O3 uses separate `SUBMETER_HOME` folders, and V10 writes no file.
+>    - **Layers:** the crate is outside `src/`. RS-W0-T2 and RS-W5-T2 add no upward import.
+>
+> 5. **Citations:** I checked 46 on lines changed this round, against origin/main `79777df`. Since the stated base `6583c34`, main has changed no file in `src`, `tests`, `docs/PLAN.md` or the prompt.
+>    - All correct:
+>      - `docs/PLAN.md` :228, :230, :409-410, :410, :504, :653, :963, :1006, :1082, :1237, :1365, :2179, :2764, :2766-2774, :2769-2770, :2774-2779, :2779, :2809, :3299, :3436.
+>      - `AGENTS.md` :3, :25-33, :39, :41, :49.
+>      - `files.py` :163-196, :230-232.
+>      - `raw.py` :10, :195-197.
+>      - `docs/reference/windows-priorities.md:33-44`; `docs/08` :102, :207; `docs/01:25`; `docs/17:21`; prompt :58-59.
+>      - The 10 named tests all exist in the files named.
+>      - The `docs/STATUS.md` references: 7.10, 7.12 at 10:58, the 7.13 entries at 16:34 and the late-recorded one, and section 12.
+>    - Wrong against origin/main: none of those sampled.
+>    - Note on unchanged lines: every `docs/14` range (`:216-233`, `:235-248`, `:250-273`, `:275-295`, `:297-320`, `:305-313`, `:345-369`, `:353-356`, `:361`) is correct at the stated base `6583c34`. On origin/main each is 8 lines early, because `3c9795a` (Record P0-W3) inserted text. For example, `store.raw` is now at `:353`.
+>
+> 6. **No new contradiction:** fails on defects 1 and 2 (`:174` against `:169`, `:61`, `:438`; `:172` and `:197` against `:157`). Everything else resolves:
+>    - decision numbers 1 to 16;
+>    - section 9 items 4, 7, 9, 10 and 11, wherever they are cited;
+>    - every RS task id outside 5.4: `:108`, `:114`, `:121`, `:122`, `:145`, `:147`, `:192`, `:407`, `:424`, `:436-440`, `:450`, `:472`;
+>    - RS.1 to RS.8;
+>    - the summary against the body: 22 tasks, 7 waves, 53 to 75 runs, 3 h 50 min, 16 decisions, "six" = decisions 2 and 4 to 8.
+>
+> 7. **Only the one file:** `git diff --name-only origin/main...origin/plan/rust-transition` prints only `docs/proposals/rust-collector-transition.md`. The branch commits are `d54c58c`, `7db257a`, `eef975d` and `55636bb`.
+>
+> **Advice (not defects)**
+> - Restate the base for line references, or move the nine `docs/14` ranges 8 lines later to match origin/main.
+> - `:267`: "gives the golden rows (RS-W1-T1)". The golden rows are RS-W1-T2's; RS-W1-T1 is the comparison tool. Name both.
+> - `:204-208`: the entry condition requires RS-O1 to have run, but RS-O1 runs after RS-W0, inside the phase (`:233`). Say the condition applies from RS-W1 on.
+> - `:243`: stop rule 5 names only the work computer. On the personal PC, stopping for a security warning is the proposal's own rule, not stop rules 4 and 5.
+> - Under options (b) and (c), a toolchain that has gone missing on the work PC (for example, quarantined) would show as a skip and be read as "pass". Consider skipping only under option (a).
+> - V7 says the collector takes no arguments (`:142`), so V10's hand-over of the `submeter` path (`:145`) must be an environment variable. Say so, and add it to 2.3's "In" list.
+> - `:173`: write "if decisions 7 and 8 are taken". `:175`: "nothing to compare against" holds only if neither choice at `:171` is taken.
+> - `:307`: RS-W6-T1 also uses RS-W5-T3 and RS-W5-T4 through the gate harness. They are earlier, so this does not break the order.
+> - The summary could mention the 23-task variant.
+>
+> **What I ran:**
+> - `git fetch origin`, `git rev-parse`, `git log`, `git diff` (`--stat`, `--name-only`, and `eef975d 55636bb`), `git show` and `git merge-base`.
+> - `git archive origin/main` into the scratchpad, then `grep`, `sed` and `python3 -I` on those copies. I used the copies to compare citations, the two quotations' bytes, the named tests, the wave widths and the Owns lines.
+>
+> I changed no file in the repository, committed nothing, pushed nothing, and did not touch the lead's checkout. The only files I wrote are read-only copies under `/tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/e30c85d1-93b4-43e1-8c9b-a29f17355ddf/scratchpad/`.
