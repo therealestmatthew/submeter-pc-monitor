@@ -44,7 +44,7 @@ def test_attribution_order_inheritance_and_conservation() -> None:
     after = [p.model_copy(update={"cpu_s": 0.1 * (i + 1)}) for i, p in enumerate(before)]
     batch = sampler.ingest(snap(1001, after))
     assert batch is not None
-    tagged = {ProcessKey(pid=15, started=100.0): "agent:refactor"}
+    tagged = {ProcessKey(pid=15, started=100): "agent:refactor"}
     assignment = Attributor(rules, inherit_from_parent=False).assign(batch.processes, tagged)
     names = {key.pid: value.workload for key, value in assignment.items()}
     assert names == {
@@ -177,7 +177,7 @@ def test_an_inherited_workload_lasts_for_the_life_of_the_process() -> None:
     second = names(attributor.assign(later))
     assert [first[pid] for pid in (21, 22, 23)] == ["agent"] * 3
     assert [second[pid] for pid in (21, 22, 23)] == ["agent", "agent", "db"]
-    assert attributor.changes == [(ProcessKey(pid=23, started=123.0), "agent", "db")]
+    assert attributor.changes == [(ProcessKey(pid=23, started=123), "agent", "db")]
     gone = names(attributor.assign(later[:3], exited=[kids[1].key]))  # forgotten once exited
     assert (gone[21], gone[22]) == ("agent", "services")
     attributor.assign(later[:3], {kids[0].key: "agent:run"})  # 21 joins a kernel group late

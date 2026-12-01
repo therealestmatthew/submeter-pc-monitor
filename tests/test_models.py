@@ -24,6 +24,7 @@ from submeter.core.models import (
     ProcessKey,
     ProcessSample,
     SampleBatch,
+    Snapshot,
     Tier,
 )
 
@@ -41,7 +42,7 @@ def assert_optional(make: Callable[..., BaseModel], values: Mapping[str, object]
 def test_reprs_leave_out_the_command_line() -> None:
     cmdline = ("tool", "--api-key", SECRET)
     counters = ProcessCounters(
-        key=ProcessKey(pid=1, started=1.0), cmdline=cmdline, cwd=SECRET, cpu_s=0.0, memory_bytes=0
+        key=ProcessKey(pid=1, started=1), cmdline=cmdline, cwd=SECRET, cpu_s=0.0, memory_bytes=0
     )
     assert SECRET not in repr(counters) and SECRET not in str(counters)
     assert not any(ProcessSample.model_fields[name].repr for name in ("cmdline", "cwd"))
@@ -50,13 +51,13 @@ def test_reprs_leave_out_the_command_line() -> None:
 def test_validation_errors_leave_out_the_command_line() -> None:
     with pytest.raises(ValidationError) as caught:
         ProcessCounters.model_validate(
-            {"key": {"pid": 1, "started": 1.0}, "cwd": ("x", SECRET), "cpu_s": 0, "memory_bytes": 0}
+            {"key": {"pid": 1, "started": 1}, "cwd": ("x", SECRET), "cpu_s": 0, "memory_bytes": 0}
         )
     assert SECRET not in str(caught.value)
 
 
 def test_counters_carry_an_optional_child_time() -> None:
-    key = ProcessKey(pid=1, started=1.0)
+    key = ProcessKey(pid=1, started=1)
     assert ProcessCounters(key=key, cpu_s=0.0, memory_bytes=0).children_cpu_s is None
     counters = ProcessCounters(key=key, cpu_s=0.0, memory_bytes=0, children_cpu_s=2.5)
     assert counters.children_cpu_s == 2.5
@@ -116,6 +117,7 @@ def test_sample_batch_takes_each_optional_field() -> None:
         "start_unread_processes": 4,
         "clock_step": True,
         "expected_interval_s": 2.0,
+        "boot_id": "0b5e6f2a-3c41-4d7e-9a18-5f2c7b9d0e64",
     }
     assert_optional(lambda **extra: batch(DAY0, 2.0, **extra), values)
     # C4: the machine total stays a float beside the per-core figures
@@ -153,6 +155,26 @@ def test_bucket_takes_each_optional_field() -> None:
 def test_group_totals_take_each_optional_field() -> None:
     values = {"processes_started": 7, "processes_active": 3, "peak_commit_bytes": 2 * 1024**3}
     assert_optional(group_totals, values)
+
+
+def test_snapshot_takes_each_optional_field() -> None:
+    values = {
+        "boot_id": "0b5e6f2a-3c41-4d7e-9a18-5f2c7b9d0e64",
+        "start_unread_processes": 2,
+        "started_per_s": 100,
+    }
+    fields: dict[str, object] = {"taken_at": DAY0, "monotonic": 5.0, "processes": ()}
+    fields["system"] = system_counters()
+    assert_optional(lambda **extra: Snapshot.model_validate(fields | extra), values)
+    assert Snapshot.model_validate(fields).started_origin_s == 0.0  # Linux: ticks from boot
+
+
+def test_a_start_stamp_is_an_integer_and_a_cpu_reading_may_be_unavailable() -> None:
+    """R56 and R57: no fractional stamp is taken, and None stands for a refused CPU read."""
+    assert ProcessKey(pid=1, started=134_397_792_001_234_567).started == 134_397_792_001_234_567
+    with pytest.raises(ValidationError):
+        ProcessKey(pid=1, started=100.5)
+    assert proc(1, None).cpu_s is None
 
 
 def test_availability_has_opaque() -> None:

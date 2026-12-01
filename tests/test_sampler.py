@@ -18,8 +18,8 @@ def test_sampler_deltas_new_processes_and_pid_reuse() -> None:
             1001,
             [
                 proc(1, 5.4),
-                proc(2, 9.0, started=1000.5),
-                proc(3, 0.3, started=1000.2),
+                proc(2, 3.0, started=1001),
+                proc(3, 0.3, started=1000),
                 proc(4, 7.0, started=50),
             ],
             busy=11.5,
@@ -29,12 +29,12 @@ def test_sampler_deltas_new_processes_and_pid_reuse() -> None:
     by_pid = {sample.key.pid: sample for sample in batch.processes}
     assert by_pid[1].cpu_s == pytest.approx(0.4)
     assert (
-        by_pid[2].cpu_s == 9.0 and by_pid[2].first_seen
+        by_pid[2].cpu_s == 3.0 and by_pid[2].first_seen
     )  # same pid, new start time: a new process
     assert by_pid[3].cpu_s == 0.3  # born in this interval: all of its CPU belongs here
     assert by_pid[4].cpu_s == 0.0  # older than the last snapshot: no baseline yet
-    assert batch.exited == (ProcessKey(pid=2, started=100.0),)
-    assert batch.cpu_busy_s == pytest.approx(1.5)
+    assert batch.exited == (ProcessKey(pid=2, started=100),)
+    assert batch.cpu_busy_s == pytest.approx(1.5) and batch.capped_deltas == 0
 
 
 def test_sampler_records_a_gap_instead_of_a_spike() -> None:

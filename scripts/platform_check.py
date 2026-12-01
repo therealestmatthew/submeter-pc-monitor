@@ -81,6 +81,7 @@ def check_provider() -> None:
     total = len(snapshot.processes)
     restricted = sum(1 for process in snapshot.processes if process.restricted)
     no_cmdline = sum(1 for process in snapshot.processes if process.cmdline is None)
+    no_cpu = sum(1 for process in snapshot.processes if process.cpu_s is None)
     memory = "private bytes (vms)" if sys.platform == "win32" else "resident set size"
 
     def cost(provider: PsutilProvider) -> tuple[float, float]:
@@ -97,7 +98,8 @@ def check_provider() -> None:
         "process reading",
         "PASS" if total > 0 and restricted < total else "FAIL",
         f"{total} processes, {restricted} restricted, {no_cmdline} without a readable command "
-        f"line, memory taken from {memory}",
+        f"line, {no_cpu} without a readable CPU time, {snapshot.start_unread_processes} left "
+        f"out without a readable start time, memory taken from {memory}",
     )
     record(
         "cost of one full snapshot",
@@ -111,16 +113,23 @@ def check_provider() -> None:
 
 def check_reconciliation() -> None:
     provider, sampler = PsutilProvider(), Sampler()
-    sampler.ingest(provider.snapshot())
+    first = provider.snapshot()
+    sampler.ingest(first)
     time.sleep(5.0)
-    batch = sampler.ingest(provider.snapshot())
+    last = provider.snapshot()
+    batch = sampler.ingest(last)
     assert batch is not None
-    used = sum(sample.cpu_s for sample in batch.processes)
+    # A CPU reading of None on either side gives no delta: such a process is skipped (R57).
+    no_cpu = {p.key for p in (*first.processes, *last.processes) if p.cpu_s is None}
+    used = sum(sample.cpu_s for sample in batch.processes if sample.key not in no_cpu)
     record(
         "process CPU within busy time",
         "PASS" if used <= batch.cpu_busy_s * 1.05 else "FAIL",
         f"over {batch.interval_s:.1f} s the processes used {used:.2f} CPU-s and the machine was "
-        f"busy {batch.cpu_busy_s:.2f} CPU-s; the processes may exceed busy time by 5% at most",
+        f"busy {batch.cpu_busy_s:.2f} CPU-s; the processes may exceed busy time by 5% at most. "
+        f"Skipped: {len(no_cpu)} processes without a readable CPU time. Not seen: "
+        f"{batch.start_unread_processes} processes without a readable start time, which have "
+        f"no key; {batch.capped_deltas} deltas capped at the interval times the cores",
     )
 
 

@@ -22,7 +22,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Final, Literal
 
-import psutil
+from submeter.providers.psutil_provider import boot_id, start_stamp
 
 HOME_VARIABLE: Final = "SUBMETER_HOME"
 Program = Literal["collector", "server"]
@@ -202,7 +202,8 @@ class InstanceLock:
     """An exclusive lock held for as long as a program runs, so two copies cannot.
 
     The lock file is only ever locked, never written. The holder's pid goes in a file beside it,
-    NAME.pid, private to this user. The operating system frees the lock if the holder dies.
+    NAME.pid, private to this user, with its integer start stamp and, on Linux, where that stamp
+    counts from boot, the boot id (I43). The operating system frees the lock if the holder dies.
 
     The POSIX path is exercised by the tests. The Windows path is exercised against a stand-in
     for msvcrt, which checks the calls made but not how Windows answers them. It still needs
@@ -227,9 +228,9 @@ class InstanceLock:
             time.sleep(0.1)  # Windows may free a dead holder's lock some time after it dies
         self._fd = fd
         with contextlib.suppress(OSError):  # the pid is a convenience; the lock is what matters
-            started = psutil.Process().create_time()
+            fields = " ".join(map(str, self._stamp(os.getpid())))
             self.pid_file.touch(0o600)  # private before anything is written to it
-            self.pid_file.write_text(f"{os.getpid()} {started!r}", encoding="ascii")
+            self.pid_file.write_text(f"{os.getpid()} {fields}", encoding="ascii")
         return True
 
     def _take(self) -> int | None:
@@ -243,12 +244,18 @@ class InstanceLock:
         os.close(fd)
         return None
 
+    @staticmethod
+    def _stamp(pid: int) -> tuple[int | str, ...]:
+        """The start stamp of a pid, followed on Linux by the boot it counts from."""
+        boot = boot_id()
+        return (start_stamp(pid),) if boot is None else (start_stamp(pid), boot)
+
     def holder(self) -> int | None:
         """The holder's pid; None unless the lock is held and that pid started when recorded."""
         try:
-            pid, started = self.pid_file.read_text(encoding="ascii").split()
-            same = psutil.Process(int(pid)).create_time() == float(started)
-        except (OSError, ValueError, psutil.Error):
+            pid, *recorded = self.pid_file.read_text(encoding="ascii").split()
+            same = recorded == [str(field) for field in self._stamp(int(pid))]
+        except (OSError, ValueError):
             return None
         return int(pid) if same and self._held() else None
 

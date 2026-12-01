@@ -10,7 +10,6 @@ import types
 from datetime import date
 from pathlib import Path
 
-import psutil
 import pytest
 from builders import DAY0, HOUR
 
@@ -151,8 +150,8 @@ def test_holder_names_only_the_live_holder_of_a_held_lock(tmp_path: Path) -> Non
     assert crashed.pid_file.exists() and InstanceLock(path).holder() is None
     with InstanceLock(path) as lock:
         assert lock.holder() == os.getpid()
-        started = psutil.Process().create_time()
-        lock.pid_file.write_text(f"{os.getpid()} {started + 1}", encoding="ascii")
+        pid, started, *boot = lock.pid_file.read_text(encoding="ascii").split()
+        lock.pid_file.write_text(" ".join([pid, str(int(started) + 1), *boot]), encoding="ascii")
         assert lock.holder() is None  # that pid now names a process that started at another time
 
 
