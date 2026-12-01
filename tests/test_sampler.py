@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from builders import proc, snap
+from builders import MB, proc, snap
 
 from submeter.collector.sampler import Sampler
 from submeter.core import models
@@ -65,3 +65,52 @@ def test_suspend_is_told_by_the_clock_that_stops_not_by_the_wall_clock() -> None
     awake = sampler.ingest(tick(6_501, 105, 102))  # both clocks agree; wall clock stepped ahead
     assert asleep is not None and asleep.gap
     assert awake is not None and not awake.gap
+
+
+def test_a_refused_then_readable_cpu_read_credits_zero() -> None:
+    """R57: a None reading is no baseline, so the next reading is not credited whole."""
+    sampler = Sampler()
+    sampler.ingest(snap(1000, [proc(1, None)]))
+    readable = sampler.ingest(snap(1001, [proc(1, 500.0)]))
+    assert readable is not None and not readable.processes[0].first_seen
+    assert readable.processes[0].cpu_s == 0.0  # not its lifetime 500 s
+    later = sampler.ingest(snap(1002, [proc(1, 500.5)]))
+    assert later is not None and later.processes[0].cpu_s == pytest.approx(0.5)
+    refused = sampler.ingest(snap(1003, [proc(1, None)]))
+    assert refused is not None and refused.processes[0].cpu_s == 0.0
+
+
+def test_a_delta_above_interval_times_cores_is_capped_and_counted() -> None:
+    sampler = Sampler()
+    sampler.ingest(snap(1000, [proc(1, 5.0), proc(2, 5.0)]))
+    batch = sampler.ingest(snap(1002, [proc(1, 5.0 + 3 * 2 * 4), proc(2, 6.0)]))  # four cores
+    assert batch is not None and batch.interval_s == 2.0 and batch.logical_cores == 4
+    assert [sample.cpu_s for sample in batch.processes] == [8.0, 1.0]
+    assert batch.capped_deltas == 1
+
+
+def test_optional_process_fields_reach_the_process_sample_but_not_the_gpu_counter() -> None:
+    """PD-006: the GPU field is cumulative on the counters and an interval's on the sample."""
+    fields: dict[str, object] = {
+        "handles": 120,
+        "system_process": False,
+        "memory_total_unit_bytes": 7 * MB,
+        "memory_total_unit_read_at": 999.5,
+    }
+    for extra in (fields, dict.fromkeys(fields)):
+        sampler = Sampler()
+        sampler.ingest(snap(1000, [proc(1, 1.0, gpu_engine_busy_s=(("3D", 10.0),), **extra)]))
+        batch = sampler.ingest(
+            snap(
+                1001,
+                [
+                    proc(1, 2.0, gpu_engine_busy_s=(("3D", 12.5),), **extra),
+                    proc(2, 0.5, started=1000, gpu_engine_busy_s=(("3D", 0.25),), **extra),
+                ],
+            )
+        )
+        assert batch is not None
+        assert [sample.first_seen for sample in batch.processes] == [False, True]
+        for sample in batch.processes:
+            assert {name: getattr(sample, name) for name in fields} == extra
+            assert sample.gpu_engine_busy_s is None
