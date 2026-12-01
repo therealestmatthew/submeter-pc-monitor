@@ -14,6 +14,7 @@ new range (I57).
 
 from __future__ import annotations
 
+import math
 import re
 import tomllib
 from collections.abc import Callable, Mapping
@@ -77,7 +78,9 @@ def rate_range(low: str, high: str) -> Callable[[float], float]:
 
     def check(value: float) -> float:
         if not lowest <= value <= highest:
-            shown = f"{format_size(value * 3600)}/h"
+            # format_size rounds, which NaN and infinity cannot do, so show those as they are.
+            per_hour = value * 3600
+            shown = f"{format_size(per_hour) if math.isfinite(per_hour) else per_hour}/h"
             raise ValueError(f"{shown} is outside the allowed range, {low} to {high}")
         return value
 
