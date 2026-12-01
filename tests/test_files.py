@@ -26,9 +26,8 @@ def test_file_map_names_expiry_and_lock(tmp_path: Path) -> None:
     files = FileMap.discover({"SUBMETER_HOME": str(tmp_path)})
     files.ensure()
     day = date(2026, 11, 20)
-    assert (
-        files.raw_file(day).name == "2026-11-20.db" and files.minute_file(day).name == "2026-W47.db"
-    )
+    assert files.raw_file(day).name == "2026-11-20.db"
+    assert sorted(path.name for path in files.data_dir.iterdir()) == ["backups", "raw", "runs"]
     for name in ("2026-11-17.db", "2026-11-18.db", "2026-11-20.db"):
         (files.raw_dir / name).write_bytes(b"x")
     now = DAY0 + 9 * 3600  # 09:00 UTC on the 20th
@@ -81,13 +80,24 @@ def test_tier_choice_takes_raw_coverage_from_disk() -> None:
     """R139: raw on disk covers only the last 30 h, so a window 40 h back cannot come from raw."""
     start = DAY0 - 40 * HOUR
     choice = choose_tier(
-        start=start,
-        end=start + 20 * 60,
-        now=DAY0,
-        raw_covered_from=DAY0 - 30 * HOUR,
-        minute_retention_s=30 * 24 * HOUR,
+        start=start, end=start + 20 * 60, now=DAY0, raw_covered_from=DAY0 - 30 * HOUR
     )
-    assert (choice.tier, choice.step_s) == (Tier.MINUTE, 60.0)
+    assert (choice.tier, choice.step_s) == (Tier.HOUR, 3600.0)
+
+
+def test_file_map_has_no_minute_names(tmp_path: Path) -> None:
+    """R145: version 1 keeps raw files and the history file, and no minute files."""
+    files = FileMap.discover({"SUBMETER_HOME": str(tmp_path)})
+    for name in ("minute_dir", "minute_file", "expired_minute"):
+        assert not hasattr(files, name), name
+    files.ensure()
+    assert not (files.data_dir / "minute").exists()
+
+
+def test_disk_use_has_no_minute_key(tmp_path: Path) -> None:
+    files = FileMap.discover({"SUBMETER_HOME": str(tmp_path)})
+    files.ensure()
+    assert "minute" not in files.disk_use()
 
 
 def test_expired_raw_takes_the_side_files_with_the_day(tmp_path: Path) -> None:

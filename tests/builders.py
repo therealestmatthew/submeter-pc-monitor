@@ -16,6 +16,8 @@ from unittest import mock
 
 from submeter.attribution.rules import Attribution
 from submeter.core.models import (
+    Bucket,
+    GroupTotals,
     ProcessCounters,
     ProcessKey,
     ProcessSample,
@@ -94,6 +96,28 @@ def process(pid: int, cpu: float, **extra: object) -> ProcessSample:
     fields |= {"parent_pid": None, "io_read_bytes": 0, "io_write_bytes": 0, "memory_bytes": 100}
     fields |= {"first_seen": True, "restricted": False, **extra}
     return ProcessSample(key=ProcessKey(pid=pid, started=1.0), cpu_s=cpu, **fields)
+
+
+# ---- records with only their required fields, for the record tests ---------------------------
+def system_counters(**extra: object) -> SystemCounters:
+    fields: dict[str, object] = {"logical_cores": 2, "cpu_busy_s": (1.0, 2.0)}
+    fields |= {"memory_total_bytes": 16 * MB, "memory_available_bytes": 8 * MB, **extra}
+    return SystemCounters.model_validate(fields)
+
+
+def bucket(**extra: object) -> Bucket:
+    fields: dict[str, object] = {"series": "agents", "start": DAY0, "width_s": HOUR}
+    fields |= {"covered_s": HOUR, "samples": 1, "active_s": HOUR, "cpu_s": 1.0, "started": 0}
+    fields |= {"io_read_bytes": 0, "io_write_bytes": 0, "memory_min": 1, "memory_max": 1}
+    fields |= {"memory_mean": 1.0, "memory_last": 1, "processes_max": 1, "cores_hist": ()}
+    fields |= {"memory_hist": (), "logical_cores": 2, "capacity_core_s": 2 * HOUR}
+    fields |= {"interval_min_s": 1.0, "interval_max_s": 1.0, "epoch": 0, **extra}
+    return Bucket.model_validate(fields)
+
+
+def group_totals(**extra: object) -> GroupTotals:
+    fields: dict[str, object] = {"cpu_s": 1.0, "io_read_bytes": None, "io_write_bytes": None}
+    return GroupTotals.model_validate(fields | {"processes": 1, **extra})
 
 
 # ---- samples, from the attribution tests -----------------------------------------------------

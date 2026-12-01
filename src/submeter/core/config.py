@@ -90,7 +90,6 @@ class Sampling(Record):
 
 class Retention(Record):
     raw: Duration = 48 * 3600.0
-    minute: Duration = 30 * 86400.0
     executables: Duration = 365 * 86400.0
 
 
