@@ -59,25 +59,25 @@ The table gives the same links module by module. "Nothing yet" means the caller 
 | Module | Lines | Imports | Imported by |
 | --- | --- | --- | --- |
 | [`core.units`](../src/submeter/core/units.py) | 140 | nothing in the package | cli, core.config |
-| [`core.models`](../src/submeter/core/models.py) | 273 | nothing in the package | analysis.growth, attribution.rules, collector.sampler, core.config, providers.base, providers.psutil_provider, store.query, store.raw, store.rollup |
+| [`core.models`](../src/submeter/core/models.py) | 291 | nothing in the package | analysis.growth, attribution.rules, collector.sampler, core.config, providers.base, providers.psutil_provider, store.query, store.raw, store.rollup |
 | [`core.histogram`](../src/submeter/core/histogram.py) | 97 | nothing in the package | store.rollup |
-| [`core.config`](../src/submeter/core/config.py) | 314 | core.models, core.names, core.units | cli |
+| [`core.config`](../src/submeter/core/config.py) | 453 | core.models, core.names, core.units | cli |
 | [`core.names`](../src/submeter/core/names.py) | 31 | nothing in the package | attribution.rules, core.config |
 | [`privacy.redact`](../src/submeter/privacy/redact.py) | 94 | nothing in the package | store.raw |
 | [`providers.base`](../src/submeter/providers/base.py) | 36 | core.models | cli |
-| [`providers.psutil_provider`](../src/submeter/providers/psutil_provider.py) | 164 | core.models | cli |
-| [`collector.sampler`](../src/submeter/collector/sampler.py) | 105 | core.models | cli |
-| [`attribution.rules`](../src/submeter/attribution/rules.py) | 282 | core.models, core.names | cli |
-| [`store.files`](../src/submeter/store/files.py) | 289 | nothing in the package | cli, store.raw |
-| [`store.raw`](../src/submeter/store/raw.py) | 350 | core.models, privacy.redact, store.files | nothing yet |
+| [`providers.psutil_provider`](../src/submeter/providers/psutil_provider.py) | 308 | core.models | cli, store.files |
+| [`collector.sampler`](../src/submeter/collector/sampler.py) | 154 | core.models | cli |
+| [`attribution.rules`](../src/submeter/attribution/rules.py) | 285 | core.models, core.names | cli |
+| [`store.files`](../src/submeter/store/files.py) | 296 | providers.psutil_provider | cli, store.raw |
+| [`store.raw`](../src/submeter/store/raw.py) | 355 | core.models, privacy.redact, store.files | nothing yet |
 | [`store.rollup`](../src/submeter/store/rollup.py) | 185 | core.histogram, core.models | nothing yet |
 | [`store.query`](../src/submeter/store/query.py) | 48 | core.models | nothing yet |
 | [`analysis.growth`](../src/submeter/analysis/growth.py) | 109 | core.models | nothing yet |
-| [`cli`](../src/submeter/cli/__init__.py) | 241 in 6 modules | attribution.rules, collector.sampler, core.config, core.units, providers.base, providers.psutil_provider, store.files | entry point |
+| [`cli`](../src/submeter/cli/__init__.py) | 279 in 6 modules | attribution.rules, collector.sampler, core.config, core.units, providers.base, providers.psutil_provider, store.files | entry point |
 
 ## How to check them
 
-- Run the checks in `AGENTS.md`: `uv sync`, then `uv run ruff check`, `uv run ruff format --check`, `uv run mypy src tests`, the same mypy run with `--platform win32` and with `--platform linux`, and `uv run pytest`. Expect 62 tests: 61 pass and 1 is an expected failure (xfail). On Windows the two POSIX-only tests, in tests/test_files.py and tests/test_growth.py, are skipped.
+- Run the checks in `AGENTS.md`: `uv sync`, then `uv run ruff check`, `uv run ruff format --check`, `uv run mypy src tests`, the same mypy run with `--platform win32` and with `--platform linux`, and `uv run pytest`. The count grows with every task, so compare with the CI run of the commit you are on. At the end of wave P0-W4 (commit `a9a0397`) pytest collects 253 tests: 249 pass, 3 are skipped and 1 is an expected failure (xfail), on Linux and on Windows alike. The skips differ: on Linux the three Windows-only tests (the Job Object probe, the summary screen's folder-list test and the CreateTime read); on Windows the two POSIX-only tests in tests/test_files.py and tests/test_growth.py and the Linux-only wall-clock test in tests/test_attribution.py.
 - The execution prompt, run from 20 to 23 November 2026, told its session that this baseline exists, and the plan it wrote, [`PLAN.md`](PLAN.md), starts from it: phase P0 repairs it and every later phase builds on it (plan choice C9). The build starts from [`prompts/02-orchestration-prompt.md`](../prompts/02-orchestration-prompt.md).
 
 ## Not in the baseline, and why
@@ -132,15 +132,15 @@ Converts "250ms", "48h", "2GB", "50MB/h" and "1%" into seconds, bytes, bytes per
 
 ### `src/submeter/core/models.py`
 
-273 lines · [open the file](../src/submeter/core/models.py)
+291 lines · [open the file](../src/submeter/core/models.py)
 
 The frozen records passed between layers: counters, samples, workload totals, buckets, findings and capabilities.
 
 - **Why it exists:** These classes are the contract between the collector, the server and the command line. Frozen and strict, so a record cannot be altered after it is made or carry a misspelt field.
 - **Worth knowing:**
-  - A process is identified by ProcessKey, which is pid plus start time.
-  - Not here yet (finding R57, planned): ProcessCounters.cpu_s as float or None, where None means unreadable, and a Snapshot count of processes whose start time could not be read. Such a process gets no ProcessKey and appears only in that count.
-  - Not here yet (finding R56, planned): the start time as the platform's integer stamp, ticks since boot with the boot id on Linux and CreateTime as a FILETIME integer on Windows. Today it is psutil's wall-clock float, so a clock step can cut a child from its parent's workload, and a provider that does not cache start times would re-key every process.
+  - A process is identified by ProcessKey, pid plus the platform's integer start stamp. On Linux that is the clock ticks from boot to the start, field 22 of /proc/PID/stat, read with the Snapshot's boot_id. On Windows it is CreateTime, the FILETIME integer of 100 ns units since 1601. A process whose start time cannot be read has no key; it appears only in the Snapshot's start_unread_processes count (I42 (b)).
+  - ProcessCounters.cpu_s is float or None. None means the read was refused or failed, never a stand-in 0 (R57).
+  - Snapshot carries boot_id (Linux; None on Windows), start_unread_processes, and started_per_s with started_origin_s. The last two place a start stamp on the interval clock at started_origin_s + started / started_per_s. On Linux the origin is 0, because the ticks and CLOCK_BOOTTIME both count from boot. On Windows CreateTime is wall-clock time, so the origin is where 1601 falls on the interval clock as the snapshot read it, and a wall-clock step moves it (CQ-11, a known limit). started_per_s None means the stamps cannot be placed. SampleBatch carries boot_id too, for the raw file.
   - ProcessCounters holds running totals as a provider read them. ProcessSample holds what happened in one interval.
   - Both carry exe, the executable's file name where it can be read, and name, the process name, apart.
   - ProcessCounters has an optional children_cpu_s, for the Linux child time of children a process has reaped. No provider fills it yet.
@@ -157,7 +157,7 @@ The frozen records passed between layers: counters, samples, workload totals, bu
   - Bucket: awake_s: float | None; memory_total_unit_max: int | None; memory_total_unit_mean: float | None; memory_total_unit_age_s: float | None; gpu_engine_percent_max, gpu_engine_percent_mean: ByEngine | None.
   - GroupTotals: processes_started, processes_active: int | None; peak_commit_bytes: int | None, never current memory and never added to it.
   - Availability has OPAQUE, for a process that holds work it does not show, such as the WSL2 VM.
-  - No writer fills the new fields yet; P0-W4-T1 copies the process fields across in the sampler.
+  - No provider fills the new fields yet. The sampler copies handles, system_process, memory_total_unit_bytes and memory_total_unit_read_at from ProcessCounters to ProcessSample as read, and None stays None. It leaves ProcessSample.gpu_engine_busy_s None, unavailable. On ProcessCounters that field is a cumulative counter, and on ProcessSample it is the interval's busy seconds, so a copy would put a counter where an interval's figure belongs. P5-W2-T2 turns it into a per-engine delta at the GPU cadence (PD-006).
   - Tier has two members, RAW and HOUR (R145).
 - **Builds toward:** Component 01, core.models
 - **Provides:** `Record`, `Availability`, `AccountingSource`, `Severity`, `Confidence`, `Tier`, `Capability`, `ProcessKey`, `ProcessCounters`, `SystemCounters`, `Snapshot`, `ProcessSample`, `SampleBatch`, `WorkloadSample`, `Bucket`, `Finding`, `GroupTotals`, `PerCore`, `ByEngine`, `ByAdapter`
@@ -184,23 +184,23 @@ A 64-bin histogram that merges by adding bins and returns percentiles.
 
 ### `src/submeter/core/config.py`
 
-314 lines · [open the file](../src/submeter/core/config.py)
+453 lines · [open the file](../src/submeter/core/config.py)
 
 Builds one immutable Settings object from defaults, submeter.toml, environment variables and overrides, and records where each value came from.
 
 - **Why it exists:** The rule that values are refused and never clamped, and the config show --effective command, both need a single validated source of truth.
 - **Worth knowing:**
-  - Every default in the tables of `docs/08-configuration.md`, and every range in its sampling table, was checked against this module. A value outside a range the module holds is refused, with the range in the error.
-  - Not here yet: most ranges in the other-settings table of docs/08. Retention, the disk budget, the memory change threshold, the leak settings, the verdict window, the cooldown and unattributed_alert take any number, a negative one included; retention, the leak settings, the verdict window, the cooldown and unattributed_alert also take NaN. A planned task adds their ranges, with retention.raw at least 24h (finding R111).
+  - Every default in the tables of `docs/08-configuration.md`, and every range in its sampling table and its other-settings table, is checked by this module. A value outside a range is refused with the whole allowed range in the error, for example "storage.retention.raw: 23h is outside the allowed range, 24h to 30d". Nothing is clamped. `number_range`, `size_range` and `rate_range` build the validators for plain numbers, sizes and rates. `duration_range` and `fraction_range` come from core.units.
+  - The seven bounds the owner chose on 2026-12-01 (B7) are ranges here: retention.raw 24h to 30d, disk_budget 100MB to 1TB, change_threshold.memory 0 to 1GB, leak.min_duration 10m to 24h, leak.min_slope 1MB/h to 10GB/h, verdict.window 1m to 1h and alerts.cooldown 1m to 24h. unattributed_alert is 0% to 100%. A float setting with a range refuses NaN, and the error gives the range. An integer setting refuses NaN as not a whole number or not a size. The settings version 1 does not use have no new range (I57): retention.executables (Q15), slow_growth, baseline, quiet_hours, channels, api and ui. The thermal and network intervals and api.port keep the ranges they already had.
   - Retention holds raw and executables only; storage.retention.minute is refused as an unknown key (R145).
-  - Unknown keys are errors, so a typo cannot silently do nothing. The exception is `verdict.thresholds`, still a free mapping of names to numbers, which accepts a misspelt name; the same planned task makes it a model with one named field per threshold in the verdict settings table of `docs/07-analysis.md`.
-  - Alert rules are structured fields. The TOML key "for" maps to the field duration. A rule's metric is not yet checked against the seven ids in docs/08, or against the workload it applies to; the planned task adds both checks.
+  - Unknown keys are errors, so a typo cannot silently do nothing. `verdict.thresholds` is a `Thresholds` model with one named field per row of the verdict settings table in `docs/07-analysis.md` (run_queue, cpu_time, commit, disk_queue, disk_latency, gpu_engine and frequency). Each field is a `Threshold` with an `on` and an `off` value. A value that docs/07 leaves to phase 4 is None (I50). A threshold written in a file replaces both of its default values.
+  - Alert rules are structured fields. The TOML key "for" maps to the field duration. A rule's metric is the Literal `AlertMetric` of the seven ids in docs/08 (`ALERT_METRICS`). commit_fraction and throttled are allowed only on the workload machine, and overhead_fraction only on submeter (`METRIC_WORKLOAD`). A refused rule is named in the error, together with the allowed metrics or workload.
   - Each of `privacy.redact_patterns` must compile as a regular expression. A bad one is refused, and the error names it.
   - Environment variables look like `SUBMETER_SAMPLING__ACTIVE_INTERVAL`.
   - The sample `submeter.toml` in `examples/` loads through this module without error.
   - Not here yet: the three built-in alert rules. The rules list holds only your own.
 - **Builds toward:** Component 02, core.config
-- **Provides:** `ENV_PREFIX`, `ActiveInterval`, `IdleInterval`, `IdleAfter`, `SlowInterval`, `GpuInterval`, `UssInterval`, `KeyframeInterval`, `OverheadShare`, `OverheadLimit`, `Sampling`, `Retention`, `Backups`, `ChangeThreshold`, `Storage`, `Leak`, `SlowGrowth`, `Baseline`, `Analysis`, `Verdict`, `AlertRule`, `Alerts`, `Attribution`, `Privacy`, `Providers`, `Api`, `Ui`, `Settings`, `ConfigError`, `LoadedSettings`, `load_settings`
+- **Provides:** `ENV_PREFIX`, `number_range`, `size_range`, `rate_range`, `ActiveInterval`, `IdleInterval`, `IdleAfter`, `SlowInterval`, `GpuInterval`, `UssInterval`, `KeyframeInterval`, `OverheadShare`, `RawRetention`, `DiskBudget`, `ChangeMemory`, `LeakDuration`, `LeakSlope`, `VerdictWindow`, `AlertCooldown`, `UnattributedShare`, `OverheadLimit`, `Sampling`, `Retention`, `Backups`, `ChangeThreshold`, `Storage`, `Leak`, `SlowGrowth`, `Baseline`, `Analysis`, `Threshold`, `Thresholds`, `Verdict`, `AlertMetric`, `ALERT_METRICS`, `METRIC_WORKLOAD`, `AlertRule`, `Alerts`, `Attribution`, `Privacy`, `Providers`, `Api`, `Ui`, `Settings`, `ConfigError`, `LoadedSettings`, `load_settings`
 - **Imports:** [`core.models`](../src/submeter/core/models.py), [`core.names`](../src/submeter/core/names.py), [`core.units`](../src/submeter/core/units.py), pydantic
 - **Imported by:** [`cli`](../src/submeter/cli/__init__.py)
 
@@ -257,45 +257,45 @@ The protocol every process provider implements, and the capability report that d
 
 ### `src/submeter/providers/psutil_provider.py`
 
-164 lines · [open the file](../src/submeter/providers/psutil_provider.py)
+308 lines · [open the file](../src/submeter/providers/psutil_provider.py)
 
 A process provider built on psutil, so it is not tied to one operating system.
 
 - **Why it exists:** It gives a working collector on the first day. It is the fallback and cross-check the brief requires for the Windows bulk snapshot, and in version 1 it is the process reader on Linux.
 - **Worth knowing:**
   - It asks about one process at a time, which is too slow for a 1-second cadence on a busy machine. On Windows it is not the hot path. On Linux in version 1 it is, so the overhead guard will hold the intervals longer there.
-  - A refused read marks the process restricted, and the process is still returned. Any other failed read of I/O, the command line or the working folder leaves that field empty. A zombie is kept, because its CPU time is still readable. A process whose read fails in any other way is returned as a restricted record, so one process never costs the whole snapshot. Only a process that has already exited is left out.
+  - A refused read marks the process restricted, and the process is still returned. A CPU time it cannot read, refused or failed, is None (R57). A memory read that fails is still 0 until a planned task makes memory optional. Any other failed read of I/O, the command line or the working folder leaves that field empty. A zombie is kept, because its CPU time is still readable. A process whose start time cannot be read has no key: create_time() failed, the stamp read failed, or the open was refused. It is left out and counted in the Snapshot's start_unread_processes (I42 (b)). A process that fails in any other way after its key is read is returned as a restricted record with that key and CPU None, so one process never costs the whole snapshot. Only a process that has already exited is left out uncounted.
   - On Linux, a process owned by another user keeps no command line: when its real user id differs from the collector's, the command line is not read and the process is marked restricted, so only its name is kept.
   - On Windows it skips pid 0, the System Idle Process, whose CPU time is the machine's idle time.
   - Not here yet: the System bucket. Nothing assigns SYSTEM. On Windows the provider returns the System, Registry, MemCompression and Secure System processes as ordinary processes, and on Linux it reads kernel threads as restricted processes, until a planned task marks them, on Linux by reading PF_KTHREAD from /proc/PID/stat.
   - exe is the file name of psutil's exe(), or name() when exe() cannot be read. name() is stored as name, because on Linux it is the program's own title.
   - Not here yet (finding R123, planned): reading a pid again through a fresh psutil object when psutil still lists it but reports it gone. Today, when a new process takes a pid that psutil's cache holds for an earlier process, the new one is missing from two snapshots and then credited no CPU for that time.
-  - Not here yet (finding R57, planned): None for a CPU time it cannot read, and no stand-in start time. Today a refused CPU read is written as 0.0 CPU-seconds, and a process that fails to read at all is returned with the start time 0.0.
+  - The start stamp is the platform's integer, never psutil's create_time() float (R56). On Linux it is field 22 of /proc/PID/stat, which start_ticks parses after the last ')', because the command name may hold spaces and parentheses. On Windows it is the CreateTime that GetProcessTimes returns, on a handle opened with PROCESS_QUERY_LIMITED_INFORMATION (R126). A refused open is counted, never retried with more rights. The stamp is read once for each new pid and kept while psutil's float for that pid is unchanged; create_time() is only compared with that cached float. On a system other than Linux and Windows no stamp is read, so every process is only counted there. boot_id is read once per provider. The capability note names the processes without a readable start time beside the restricted ones, so doctor shows them.
   - Memory is private bytes on Windows and resident memory elsewhere. On Windows it is read from psutil's `vms`, which is the pagefile usage, the same figure as private bytes. There is no fallback to working set. Swap is not added yet.
   - On Windows thread counts are not read, because psutil answers each with a query of the whole system, so they are None: unavailable, not zero. A process that cannot be read also gets None.
   - Disk I/O is left empty where psutil cannot read it, as on macOS.
   - Reading each working directory is off by default because of its cost.
 - **Builds toward:** Fallback for component 04, and the Linux process reader in version 1 (component 05 comes after it)
-- **Provides:** `PsutilProvider`
+- **Provides:** `PsutilProvider`, `start_ticks`, `start_stamp`, `boot_id`, `FILETIME_PER_S`, `FILETIME_UNIX_S`
 - **Imports:** [`core.models`](../src/submeter/core/models.py), psutil
-- **Imported by:** [`cli`](../src/submeter/cli/__init__.py)
+- **Imported by:** [`cli`](../src/submeter/cli/__init__.py), [`store.files`](../src/submeter/store/files.py)
 
 ### `src/submeter/collector/sampler.py`
 
-105 lines · [open the file](../src/submeter/collector/sampler.py)
+154 lines · [open the file](../src/submeter/collector/sampler.py)
 
 Subtracts consecutive snapshots to find what each process did during the interval.
 
 - **Why it exists:** Turning totals into deltas is where CPU time could be lost or invented. One module handles first sightings, reused process ids and gaps.
 - **Worth knowing:**
   - The first call returns nothing, because there is no interval yet.
-  - A process born during the interval is credited all its CPU time. An older process seen for the first time is credited none.
+  - A process born during the interval is credited all its CPU time. Born means that its start stamp, placed on the interval clock with the Snapshot's started_per_s and started_origin_s, is no earlier than 1 s before the previous snapshot's interval-clock reading. On Linux that is the boot clock, so a wall-clock step does not change the answer. Where the stamps cannot be placed, every first sighting counts as older. An older process seen for the first time is credited none.
   - A reused pid is a new process, because identity includes the start time.
   - Each snapshot carries two clocks. Intervals are measured on the one that counts suspend: CLOCK_BOOTTIME on Linux, `time.monotonic()` on Windows. The other stops during suspend, CLOCK_MONOTONIC on Linux and QueryUnbiasedInterruptTime on Windows, and is read only for the suspend test. Where it is not read, there is no suspend test.
   - An interval longer than 30 seconds, or one in which the clock that counts suspend ran more than 2 seconds ahead of the clock that does not, is a gap: deltas are zero and the batch says so.
   - Not here yet: adaptive cadence, the overhead guard, and on Linux the subtraction that stops a reaped child's CPU time and I/O being counted again in the process that reaped it. Until it is built, a Linux parent's I/O delta includes the I/O of the children it reaped. The loop that calls the sampler each tick goes in `programs.collector`.
   - The fixed 30-second rule and the zeroed deltas are wrong (finding R38), and a planned task replaces them together with R39's gap handling in the store. ingest() will take the interval expected for the tick. A tick will be a gap only past three times that interval plus the 2-second slack, or when the suspend test fires, and a gap will keep its CPU and I/O deltas. Until then any interval over 30 seconds records zero CPU, and `submeter top --seconds` above 30 prints zero cores for every workload.
-  - Not here yet (finding R57, planned): no CPU baseline when either reading is None, and a cap on each credited CPU delta at the interval times the logical cores, with a count of the capped samples. Today a stand-in 0.0 becomes the next interval's baseline and credits a process's whole lifetime of CPU to one interval.
+  - A CPU reading of None on either side is no baseline: the process is credited 0 for that interval, as an older process seen for the first time is (R57, I16). Every credited CPU delta, a first sighting's included, is capped at interval_s times the logical cores, and SampleBatch.capped_deltas counts the capped samples. The batch passes on the Snapshot's start_unread_processes and boot_id. The sampler copies handles, system_process, memory_total_unit_bytes and memory_total_unit_read_at to ProcessSample and leaves gpu_engine_busy_s None (PD-006).
   - Not here yet (finding R55, planned): stamps anchored on the interval clock, and a 'clock stepped' event when the wall clock moves away from them. Today a batch is stamped with the wall clock as read, so a step back stamps a batch earlier than the one before, and nothing records the step.
 - **Builds toward:** Core of component 07, collector.sampler
 - **Provides:** `Sampler`
@@ -304,7 +304,7 @@ Subtracts consecutive snapshots to find what each process did during the interva
 
 ### `src/submeter/attribution/rules.py`
 
-282 lines · [open the file](../src/submeter/attribution/rules.py)
+285 lines · [open the file](../src/submeter/attribution/rules.py)
 
 Gives every process exactly one workload, with the reason, and totals a batch by workload.
 
@@ -312,7 +312,7 @@ Gives every process exactly one workload, with the reason, and totals a batch by
 - **Worth knowing:**
   - Order: tagged kernel group, then Submeter itself, then rules in priority order, then inheritance from a valid parent, then Unattributed or Restricted.
   - Submeter itself is a set of pids, `self_pids`, not one pid, so that the collector, the server and the launcher's detached holders, and their children, all go to the `submeter` workload. `set_self_pids` replaces the set from the next batch, and a pid added after its process was first seen moves to `submeter`, with the move listed in `changes`.
-  - A parent link counts only if the parent started no later than the child.
+  - A parent link counts only if the parent started no later than the child, compared on the integer start stamps. On Linux they count from boot, so a wall-clock step does not cut a child from its parent. On Windows CreateTime is wall-clock time, and a step back between the two starts still cuts the link (CQ-11, accepted as a known limit).
   - Attributor remembers each process's workload across batches and forgets it when assign() is told the process exited, so an inherited workload lasts for the life of the process. A remembered process moves only when a kernel group or a Submeter pid claims it, or when its executable or command line has changed and a rule matches it. Each move is listed in `changes`, for the caller to record as an event in the raw file.
   - Not here yet: seeding what Attributor remembers from the open raw file when the collector starts.
   - A rule may match on exe, name, cmdline, cwd and parent, the program that started the process. Every condition it gives must hold. exe and name match as glob patterns, and parent on the parent's executable file name, all ignoring case.
@@ -329,7 +329,7 @@ Gives every process exactly one workload, with the reason, and totals a batch by
 
 ### `src/submeter/store/files.py`
 
-289 lines · [open the file](../src/submeter/store/files.py)
+296 lines · [open the file](../src/submeter/store/files.py)
 
 The file map: where settings, data and state live on each platform, the name of the file for a given day, which files have expired, and the lock that stops two copies running.
 
@@ -341,18 +341,18 @@ The file map: where settings, data and state live on each platform, the name of 
   - A raw file expires only once its whole day ended longer ago than the retention, and only once the server's rolled-up-until mark, which the caller passes in, has passed its end, so no day goes before its hourly buckets are built.
   - The store has two tiers, raw files and the history file; there is no minute folder, minute file or disk_use() minute entry (R145).
   - An expired raw day comes with its -wal and -shm, side files first, so a pass cut short leaves the .db to find on the next one.
-  - The lock file is only ever locked, never written. The holder's process id and start time go in a file beside it, NAME.pid, created 0600 before it is written.
-  - `holder()` names a process only when a non-blocking probe finds the lock held and the live process with that pid has the recorded start time. A pid file left by a holder that crashed, or a pid since reused, names nobody.
+  - The lock file is only ever locked, never written. The holder's process id and integer start stamp go in a file beside it, NAME.pid, created 0600 before it is written. On Linux the boot id the stamp counts from follows them (I43).
+  - `holder()` names a process only when a non-blocking probe finds the lock held and the live process with that pid has the recorded stamp, and on Linux the recorded boot id. A pid file left by a holder that crashed, or a pid since reused, names nobody.
   - A refused acquire() tries again every 100 ms for up to 5 seconds by default, because Windows may release a dead holder's lock some time after the holder dies. A caller that wants one try passes a wait of 0.
   - The lock was run on Linux with two real processes, and against a stand-in for the Windows locking call. How Windows itself answers has still to be run there.
 - **Builds toward:** Component 08, store.files
 - **Provides:** `HOME_VARIABLE`, `Program`, `utc_day`, `FileMap`, `InstanceLock`
-- **Imports:** psutil
+- **Imports:** [`providers.psutil_provider`](../src/submeter/providers/psutil_provider.py)
 - **Imported by:** [`cli`](../src/submeter/cli/__init__.py), [`store.raw`](../src/submeter/store/raw.py)
 
 ### `src/submeter/store/raw.py`
 
-350 lines · [open the file](../src/submeter/store/raw.py)
+355 lines · [open the file](../src/submeter/store/raw.py)
 
 Writes the daily raw file: workload totals every interval, process rows on change with keyframes, and command lines stored once.
 
@@ -363,6 +363,7 @@ Writes the daily raw file: workload totals every interval, process rows on chang
   - The day file is created 0600 before SQLite opens it, so its -wal and -shm files get the same mode.
   - A keyframe writes every live process in full. One opens each file and one follows every keyframe interval.
   - A gap is recorded in its own table, and that batch is written in full.
+  - process.started and process_raw.started are INTEGER, the platform's start stamp; SCHEMA_VERSION stays 1 (I9). A batch's boot_id is kept in the meta table under boot_id. The first one written stays until P2-W3-T1 starts a second file for a different boot (C5).
   - Not here yet (finding R39, planned): a gap column on workload_raw and system_raw, returned by workload_samples(). Until then a gap batch's workload and system rows look like observed time to the roll-up.
   - Command lines are redacted here whatever the caller did, in `exe_only` mode unless scrub is chosen. A test reads the file bytes to confirm the secret is absent. When redaction keeps nothing, the process is stored with no command line, which reads as unavailable.
   - RawFile and RawStore take the extra redact patterns, compile them once, and apply them in scrub mode.
@@ -435,7 +436,7 @@ The Theil-Sen slope, the plateau test, the usual range from median and spread, a
 
 ### `src/submeter/cli/`
 
-241 lines in 6 modules · [open the package](../src/submeter/cli/__init__.py)
+279 lines in 6 modules · [open the package](../src/submeter/cli/__init__.py)
 
 The command line, with the first five commands: doctor, top, config show, config check and store status.
 
@@ -456,7 +457,7 @@ The command line, with the first five commands: doctor, top, config show, config
 
 ### Component test files
 
-One test file per component (`docs/17-build-prompt.md:43`): `tests/test_models.py`, `test_units.py`, `test_config.py`, `test_histogram.py`, `test_privacy.py`, `test_psutil_provider.py`, `test_sampler.py`, `test_attribution.py`, `test_files.py`, `test_raw.py`, `test_rollup.py`, `test_query.py`, `test_growth.py` and `test_cli.py`. A test lives in the file of the component its assertions check.
+One test file per component (`docs/17-build-prompt.md:43`): `tests/test_models.py`, `test_units.py`, `test_config.py`, `test_histogram.py`, `test_privacy.py`, `test_psutil_provider.py`, `test_sampler.py`, `test_attribution.py`, `test_files.py`, `test_raw.py`, `test_rollup.py`, `test_query.py`, `test_growth.py`, `test_cli.py` and `tests/test_platform_check.py`. A test lives in the file of the component its assertions check.
 
 - **Why it exists:** They state what each module promises, and they are how you confirm the files were copied correctly.
 - **Worth knowing:**
@@ -464,6 +465,7 @@ One test file per component (`docs/17-build-prompt.md:43`): `tests/test_models.p
   - The redaction tests read the database file bytes (`test_privacy.py`, `test_raw.py`).
   - `test_cli.py` runs the command line end to end.
   - Run one test with `uv run pytest tests/test_<component>.py -k NAME`.
+  - `tests/test_platform_check.py` loads `scripts/platform_check.py` by path and runs its provider, reconciliation and SQLite checks in a temporary folder, with the reconciliation's wait cut to 0.5 s. A change to an interface the script calls then fails on every push; mypy does not check `scripts/`.
 - **Builds toward:** Tests
 
 ### `tests/builders.py`
@@ -474,6 +476,7 @@ The record builders and test helpers that more than one component test file uses
 
 - **Why it exists:** One copy of each builder, imported by the test files, instead of a copy in each file.
 - **Worth knowing:** Test files import it as `from builders import ...`. There is no `conftest.py`.
+  - `proc` takes a CPU time of None and an integer start stamp. `snap` sets started_per_s=1, so a stamp there is a whole second on the interval clock.
 - **Builds toward:** Tests
 
 ### `tests/test_layers.py`
