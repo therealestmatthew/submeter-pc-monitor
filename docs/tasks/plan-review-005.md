@@ -244,3 +244,105 @@ The change: branch `plan/rust-transition`, the one file `docs/proposals/rust-col
 > - The owner's view quoted at `:25` is not recorded in `docs/STATUS.md` 7.13. That is for the lead to do.
 >
 > **What I ran:** `git fetch origin`, `git rev-parse`, `git log`, `git diff --name-only`, `git diff --stat` and `--quiet`, `git show`, `git grep` and `git archive` into the session scratchpad, then `grep`, `awk`, `sed` and `cmp` on those copies. I changed no file in the repository, committed nothing, pushed nothing, and did not touch the lead's checkout. The only files I wrote are read-only copies in `/tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/e30c85d1-93b4-43e1-8c9b-a29f17355ddf/scratchpad/`.
+
+## Round 3
+
+- Reviewer agent id: ab898cc762b688742
+- Date: 2026-12-01
+- Branch tip read: `eef975dde1f20e27ba9cc09d9b8674c774df478a`
+- Verdict: CHANGES
+- Reply (word for word):
+
+> CHANGES
+>
+> 1. **`:183`, carried into `:14`, `:153`, `:185` and `:457`: the case A row "If Linux keeps the Python collector" is worked out in the wrong direction.** The table scores the five one-for-one rewrites (P2-W2-T4, P2-W3-T2, P2-W3-T3, P2-W4-T4, P2-W5-T1) as +0 because each Rust task replaces its Python task (`:178`). In case A no Python collector exists yet. Keeping it on Linux means those five tasks are built in Python as well as in Rust, so the count goes up.
+>    - My count is 33 − 2 + 5 = 36 with C1 kept, and 29 − 1 + 5 = 33 with C1 overturned. The document gives 31 and 28. The range becomes about 29 to 36 tasks, not 28 to 33, and the wave figures change with it.
+>    - Decision 13 used as the bulk fallback in case A (`:169`) has the same effect.
+>    - The count also leaves out two S tasks that case A needs in P2: V8's task (`:170`) and V10's `rules show --json`, which RS-W1-T3's settings intake reads.
+>
+> 2. **`:14`, `:153`, `:185`, `:457`: case A leaves out the Rust work in P3 and P5 that case B states (`:192`, `:455`).** P3-W2-T4 (`docs/PLAN.md:963`) and P5-W2-T2 (`:1365`) own the collector loop. In case A that loop is Rust from P2 on, so case A needs the same three Rust tasks as case B: a Job Object reader and two GPU readers. P3-W1 and P5-W1 are full, so it also needs an extra wave in each of P3 and P5. None of this is in the case A cost.
+>
+> 3. **`:191-193`: in case B, phase RS depends on work from P3 and P4, which has not been built between P2 and P3.**
+>    - RS-W5-T2 (`:268`) owns `src/submeter/cli/daemon.py` and `tests/test_cli_daemon.py` and changes `daemon install` and `start`. P3-W5-T3 creates those (`docs/PLAN.md:1082`).
+>    - RS-W1-T3 (`:234`) reads the JSON of V10's `submeter rules show --json`. Decision 8 places that command in P4-W4 (`:141`, `:414`), in `cli/rules.py`, which P3-W3-T4 creates (`:1006`).
+>    - RS.4 (`:311`) needs "the server's rollup" (P3) and `why` (P4-W3-T1, `:1237-1240`).
+>    - Related gap: in case C, if the owner declines decision 8, no RS task owns `cli/rules.py` or any other source of the JSON for RS-W1-T3. Case A's item 5 (`:170`) also leaves V10 out.
+>
+> 4. **`:236-242` against `:291`: RS-W2-T3 (raw writer) needs RS-W2-T1 (redaction) from the same wave.**
+>    - Python's writer redacts: `raw.py:10` says "Command lines are redacted here, on the way to disk, whatever the caller did", and `:30` and `:195-197` call `redact_cmdline`.
+>    - RS-W2-T3's tests compare its output with rows from that writer, the V3 cases and the golden rows. `test_raw_file_keeps_sums_exact_and_secrets_out` belongs to the same contract.
+>    - So either RS-W2-T3 uses RS-W2-T1's code in the same wave, which contradicts "no task uses work of its own wave" at `:291`. Or the Rust program redacts before the writer, which departs from `raw.py:10` and contract item 6. Neither is stated.
+>
+> 5. **`:317`, `:424`, `:164-167`, `:418-422`: decision 9's options are wrong for cases A and B.**
+>    - **Option (a) is false in case A.** "The work PC … keeps the Python collector" (`:317`, `:424`), but case A builds no Python collector.
+>    - **The work PC needs Rust in cases A and B.** `:207` says "The Python checks job therefore needs the Rust toolchain", because Python tests run Cargo examples. From P1 on, the work PC runs the owner check run at every gate commit (`docs/PLAN.md:230`), and that run includes `uv run pytest` (`:2084-2100`). So under every option of decision 9, the work PC needs a Rust toolchain from G2 in case A and from G3 in case B, or those tests fail or skip there.
+>    - **A stop-rule cost is missing for case A.** A block or an elevation prompt there would stop the build under stop rules 4 and 5. That risk is given only for case C's early option (`:422`), not for case A (`:164-167`, `:418`).
+>
+> 6. **`:139`, `:412`: V8 is sized S, but its Owns line has six or more files.** It lists `redact.py`, `rules.py`, two test files, `docs/08` and the conformance files. Plan 3.1 limits S to "three files or fewer" (`docs/PLAN.md:228`), so decision 7's cost should be an M task.
+>
+> **Checklist**
+>
+> 1. **Round 2's 12 defects:**
+>    - All 12 are answered.
+>      - (1) There are three cases, and the summary matches the body. Case B quotes `:2764` exactly.
+>      - (2, 4) Recounted, apart from my defect 1:
+>        - Case C: RS-W0 1 L; RS-W1 2 M, 1 L; RS-W2, RS-W3 and RS-W4 1 M, 3 L each; RS-W5 4 M; RS-W6 2 M. That is 22 tasks, 11 M and 11 L, in 7 waves.
+>        - Agent runs: 22+22+7+1+1 = 53 and 22+44+7+1+1 = 75.
+>        - Case B: 18 tasks, 9 M and 9 L; 45 to 63 runs.
+>        - Case A: 33 and 29 tasks; waves 9, 8, 8 and 7.
+>        - Owner time: 3.5 h, 4.5 h and 6.5 h, which matches decision 9's "1 more" and "3 more" hours.
+>        - The same figures appear at `:12-14`, `:153`, `:185`, `:191` and `:448-457`.
+>      - (3) RS-W0-T1 has a place in each case: P1-W3 (its task owns only `tests/test_gate_p1.py` and `tests/data/page.html`, `docs/PLAN.md:1625`), RS-W0, or P5-W4 (`tests/test_gate_p5.py`).
+>      - (5, 6) I listed every Owns line of RS-W0 to RS-W6 again; no path repeats inside a wave.
+>        - Every reader is wired in: RS-W4-T1 wires the process and system providers, RS-W5-T1 the group and GPU providers.
+>        - Every Python test that needs Rust output has an example or binary owned by the same or an earlier task.
+>        - RS.5 now has a tool (RS-W5-T4), and so has RS.7 (RS-W6-T2).
+>        - New problems are my defects 3 and 4.
+>      - (7, 8) The work PC is conditional at `:10`, `:39`, `:200-201`, `:224`, `:226`, `:297-298`, `:312`, `:317`, `:344`, `:352`, `:385`, `:418` and `:422-426`.
+>        - The options are marked as the proposal's suggestion (`:352`, `:423`).
+>        - A grep for "employer", "IT first" and "both machines" finds only `:349`, about the network.
+>      - (9) Section 9 items 10 and 11 are added.
+>      - (10) The early option's cost is at `:419-422`.
+>      - (11) The memory claim (`:397`) and the PyO3 claim (`:479`) are marked.
+>      - (12) No `docs/STATUS.md` line number is cited; a grep finds only section numbers.
+> 2. **The owner's two statements:** I extracted both quotes and compared the bytes with `docs/STATUS.md` on main. Both are identical: 187 and 202 bytes, the double space included. They are marked "the owner's view, not a decision" (`:29`) and "the owner's statement, not a measurement" (`:341`).
+> 3. **Nothing decided; the writer's three own items:**
+>    - Nothing is presented as decided, and each V-row maps to a decision. The costs are incomplete, though (my defects 2, 3, 5 and 6).
+>    - (a) RS.5's analogy is marked "proposed by analogy" and agrees with 7.12 and with stop rule 1, since gate RS is a gate.
+>    - (b) The work-PC times are marked as estimates (`:226`, `:435`).
+>    - (c) Treating case B's Rust work as a replanned phase is conditional on the owner's approval and falls under decision 1. It agrees with stop rule 9, which counts only unplanned waves. It is not marked "proposed" at `:191` (see advice).
+> 4. **Fixed rules, single-writer rule, layer rule:** no breach in anything proposed.
+>    - RS-W4-T2 only reads Job Objects.
+>    - The fixed-rule check covers `TerminateProcess`, `SetPriorityClass`, `std::net` and `requireAdministrator`.
+>    - V10's pipe writes no file, and RS-O3 uses separate `SUBMETER_HOME` folders.
+>    - The crate is outside `src/`. RS-W5-T2's Python edits need no upward import.
+> 5. **Citations:** I checked more than 100 against main at `c3e79d8`. Since `6583c34`, main has changed only `docs/STATUS.md` and `plan-review-006.md`, and the plan and prompt changed by one replaced line each since `90f699f`, so no cited line moved.
+>    - `docs/PLAN.md`: :228, :230, :248, :397, :409-410, :456, :504, :610, :619, :629, :653, :682, :695, :705, :716, :758, :780, :781, :811, :812, :854, :865, :920, :963, :1006, :1082, :1100, :1105, :1115, :1125, :1268, :1365, :1426, :1975, :2001, :2008, :2179, :2182, :2238 (items 2, 5, 6, 7), :2243 (items 5, 6, 7), :2244, :2554, :2598, :2711, :2712, :2742, :2764, :2766-2774, :2769-2770, :2776-2779, :2788, :2809, :3304, :3311-3316, :3322, :3339, :3436.
+>    - `docs/11`: :7, :9, :11, :13-19, :16, :17, :23-25.
+>    - `AGENTS.md`: :3, :9-11, :25-33, :39-49, :52-54.
+>    - `docs/17`: :21, :53, :61, :63, :253, :299.
+>    - `docs/01:25`; `docs/13`: :14, :37, :70; rulings :132, :156.
+>    - `docs/06`: :9-19, :39-41, :45, :53, :57, :123-125, :129.
+>    - `docs/08`: :56-70, :102, :116, :207.
+>    - `docs/05`: :5, :27-29, :43-47.
+>    - `docs/14` ranges.
+>    - `raw.py`: :1-8, :33-57, :53-55, :60-62, :84-88, :151-172, :297-345.
+>    - `files.py`: :3-6, :163-196, :201-275, :231-232.
+>    - `rules.py`: :45-46, :76, :83-97, :93, :245.
+>    - `redact.py:27-29`, `sampler.py:59`, `windows-priorities.md:33-44`, prompt :58-59 and :63.
+>    - Named tests: the 5, 5 and 9 tests counted, and every named test exists.
+>    - None is wrong. `files.py:231-232` is correct, but see the advice on the pid file.
+> 6. **No new contradiction:** fails on my defects 1 to 3 (case A against case B, case B against phase order) and defect 4 (against `:291`). Decision numbers, section 9 item numbers and V-to-decision links all resolve correctly.
+> 7. **Only the one file:** `git diff --name-only origin/main...origin/plan/rust-transition` prints only `docs/proposals/rust-collector-transition.md`. The commits are `d54c58c`, `7db257a` and `eef975d`.
+>
+> **Advice (not defects)**
+> - Contract item 12: the pid file holds an integer stamp only after P0-W4-T1. Today `files.py:230-232` writes the repr of psutil's float `create_time()`.
+> - `:341`: three 7.13 entries carry 16:34. Name the one about the unsigned binary.
+> - `:191`: mark case B's replanned phase as the proposal's suggestion. Say why P3's and P5's extra waves count under stop rule 9 when phase RS does not.
+> - `:289`: in case B, RS-W6-T1 depends on RS-W4-T1, because RS-W5-T1 is dropped.
+> - `:270`: say what RS-W5-T4 reads on CI-L, since GetProcessTimes is Windows only.
+> - `:164`, `:213`: in case A, RS-W0-T1 writes a stub for every module before the replanned P2 that names those modules is approved.
+> - `:57` says P1 "is built as planned whatever it says", while case A adds RS-W0-T1 to P1-W3.
+> - `:298`: RS-O2 on the personal PC is the probe (80 min) plus the soak, which the plan counts at up to 1 h attended. That is about 2 h 20 min, not 2 h.
+>
+> **What I ran:** `git fetch origin`, `git rev-parse`, `git log`, `git diff` (`--stat` and `--name-only`), `git show`, `git grep` and `git ls-tree`. I also ran `grep`, `sed`, `awk` and a small byte-comparison script on copies in `/tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/e30c85d1-93b4-43e1-8c9b-a29f17355ddf/scratchpad/r3/`. I changed no file in the repository, committed nothing, pushed nothing, and did not touch the lead's checkout.
