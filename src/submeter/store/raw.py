@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITH
 CREATE TABLE IF NOT EXISTS event (ts REAL NOT NULL, kind TEXT NOT NULL, detail TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS command (id INTEGER PRIMARY KEY, text TEXT NOT NULL UNIQUE);
 CREATE TABLE IF NOT EXISTS process (
-    pid INTEGER NOT NULL, started REAL NOT NULL, parent_pid INTEGER, exe TEXT NOT NULL,
+    pid INTEGER NOT NULL, started INTEGER NOT NULL, parent_pid INTEGER, exe TEXT NOT NULL,
     command_id INTEGER REFERENCES command(id), workload TEXT NOT NULL, first_seen REAL NOT NULL,
     PRIMARY KEY (pid, started)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS workload_raw (
@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS workload_raw (
     io_write_bytes INTEGER NOT NULL, processes INTEGER NOT NULL, started INTEGER NOT NULL,
     PRIMARY KEY (ts, workload)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS process_raw (
-    ts REAL NOT NULL, pid INTEGER NOT NULL, started REAL NOT NULL, cpu_s REAL NOT NULL,
+    ts REAL NOT NULL, pid INTEGER NOT NULL, started INTEGER NOT NULL, cpu_s REAL NOT NULL,
     memory_bytes INTEGER NOT NULL, threads INTEGER, keyframe INTEGER NOT NULL,
     PRIMARY KEY (ts, pid, started)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS system_raw (
@@ -113,6 +113,11 @@ class RawFile:
         written = 0
         full = keyframe or batch.gap
         with self._undone_on_error(), self._db:
+            if batch.boot_id is not None:  # Linux start stamps count from this boot (C5)
+                # The first boot written stays; a later boot is to start a second file (P2-W3-T1).
+                self._db.execute(
+                    "INSERT OR IGNORE INTO meta VALUES ('boot_id', ?)", (batch.boot_id,)
+                )
             if self._last_at is not None and batch.taken_at // 3600 != self._last_at // 3600:
                 written += self._flush(self._last_at)  # no carried CPU crosses an hour
             if batch.gap:

@@ -108,3 +108,32 @@ def test_a_quiet_process_gets_a_row_each_minute_and_none_crosses_an_hour(tmp_pat
     raw.close()
     held = [(-99, 0.001), (-39, 0.06), (-1, 0.038), (59, 0.06)]  # first seen, 60 s, hour, 60 s
     assert [(ts, round(cpu, 9)) for ts, cpu in rows] == held
+
+
+def test_start_stamps_are_stored_as_integers(tmp_path: Path) -> None:
+    """R56: a start stamp is the platform's integer, in INTEGER columns."""
+    sampler, raw = Sampler(), RawFile(tmp_path / "day.db")
+    sampler.ingest(snap(1000, [proc(1, 0.0, started=100)]))
+    written = sampler.ingest(snap(1001, [proc(1, 1.0, started=100)]))
+    assert written is not None
+    raw.write(written, [], {}, keyframe=True)
+    raw.close()
+    with closing(open_read_only(raw.path)) as db:
+        for table in ("process", "process_raw"):
+            kinds = db.execute(f"SELECT DISTINCT typeof(started) FROM {table}").fetchall()
+            declared = {row[1]: row[2] for row in db.execute(f"PRAGMA table_info({table})")}
+            assert (kinds, declared["started"]) == ([("integer",)], "INTEGER"), table
+
+
+def test_the_boot_id_is_kept_in_the_meta_table(tmp_path: Path) -> None:
+    """C5: Linux start stamps count from a boot, so the file names the boot."""
+    boot = "0b5e6f2a-3c41-4d7e-9a18-5f2c7b9d0e64"  # made up for the test
+    sampler, raw = Sampler(), RawFile(tmp_path / "day.db")
+    sampler.ingest(snap(1000, [proc(1, 0.0)]).model_copy(update={"boot_id": boot}))
+    written = sampler.ingest(snap(1001, [proc(1, 1.0)]).model_copy(update={"boot_id": boot}))
+    assert written is not None
+    raw.write(written, [], {}, keyframe=True)
+    raw.close()
+    with closing(open_read_only(raw.path)) as db:
+        kept = db.execute("SELECT value FROM meta WHERE key = 'boot_id'").fetchall()
+    assert kept == [(boot,)]

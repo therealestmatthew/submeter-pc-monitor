@@ -35,7 +35,7 @@ SECRET = "sk-abcdefghijklmnopqrstu"
 
 # ---- snapshots, from the baseline tests ------------------------------------------------------
 def proc(
-    pid: int, cpu: float, *, started: float = 100.0, parent: int | None = None, **extra: object
+    pid: int, cpu: float | None, *, started: int = 100, parent: int | None = None, **extra: object
 ) -> ProcessCounters:
     fields: dict[str, object] = {"exe": "tool", "cmdline": ("tool",), "memory_bytes": 50 * MB}
     fields.update(extra)
@@ -58,6 +58,7 @@ def snap(
         monotonic=at if mono is None else mono,
         processes=tuple(processes),
         system=system,
+        started_per_s=1,  # a start stamp here is a whole second on the interval clock
     )
 
 
@@ -95,7 +96,7 @@ def process(pid: int, cpu: float, **extra: object) -> ProcessSample:
     fields: dict[str, object] = {"exe": "tool", "cmdline": ("tool",), "cwd": None, "threads": 1}
     fields |= {"parent_pid": None, "io_read_bytes": 0, "io_write_bytes": 0, "memory_bytes": 100}
     fields |= {"first_seen": True, "restricted": False, **extra}
-    return ProcessSample(key=ProcessKey(pid=pid, started=1.0), cpu_s=cpu, **fields)
+    return ProcessSample(key=ProcessKey(pid=pid, started=1), cpu_s=cpu, **fields)
 
 
 # ---- records with only their required fields, for the record tests ---------------------------
@@ -123,7 +124,7 @@ def group_totals(**extra: object) -> GroupTotals:
 # ---- samples, from the attribution tests -----------------------------------------------------
 def sample(pid: int, exe: str, parent: int | None = None, **extra: object) -> ProcessSample:
     """A process started at 100 + pid, so a lower pid is always the older process."""
-    key = ProcessKey(pid=pid, started=100.0 + pid)
+    key = ProcessKey(pid=pid, started=100 + pid)
     fields: dict[str, object] = {"key": key, "parent_pid": parent, "exe": exe, "cmdline": (exe,)}
     fields |= {"cwd": None, "cpu_s": 0.0, "io_read_bytes": 0, "io_write_bytes": 0, "threads": 1}
     fields |= {"memory_bytes": MB, "first_seen": False, "restricted": False}

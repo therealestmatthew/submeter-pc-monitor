@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
+import psutil
 import pytest
-from builders import MB, names, proc, sample, snap
+from builders import DAY0, HOUR, MB, fake_process, names, proc, sample, snap
 
 from submeter.attribution.rules import (
     RESTRICTED,
@@ -18,6 +21,7 @@ from submeter.attribution.rules import (
 )
 from submeter.collector.sampler import Sampler
 from submeter.core.models import GroupTotals, ProcessKey, SampleBatch
+from submeter.providers import psutil_provider
 
 
 def test_attribution_order_inheritance_and_conservation() -> None:
@@ -40,7 +44,7 @@ def test_attribution_order_inheritance_and_conservation() -> None:
     after = [p.model_copy(update={"cpu_s": 0.1 * (i + 1)}) for i, p in enumerate(before)]
     batch = sampler.ingest(snap(1001, after))
     assert batch is not None
-    tagged = {ProcessKey(pid=15, started=100.0): "agent:refactor"}
+    tagged = {ProcessKey(pid=15, started=100): "agent:refactor"}
     assignment = Attributor(rules, inherit_from_parent=False).assign(batch.processes, tagged)
     names = {key.pid: value.workload for key, value in assignment.items()}
     assert names == {
@@ -97,6 +101,35 @@ def test_a_rule_can_match_on_the_parent_program() -> None:
     }
 
 
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="Linux only: on Windows CreateTime is wall-clock time (CQ-11)"
+)
+def test_a_wall_clock_step_does_not_cut_a_child_from_its_parent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R56: the build starts at 09:00 by the wall clock, the clock is stepped back an hour, and
+    its compiler starts 5 s later by the boot clock, at 08:00:05 by the wall clock."""
+    build = fake_process(10, exe="/usr/bin/make", name="make", create_time=DAY0 + 9 * HOUR)
+    compiler = fake_process(
+        11, exe="/usr/bin/cc", name="cc", create_time=DAY0 + 8 * HOUR + 5, ppid=10
+    )
+    ticks = {10: 360_000, 11: 360_500}  # clock ticks since boot, 100 to the second
+    monkeypatch.setattr(psutil_provider, "start_stamp", ticks.__getitem__, raising=False)
+    boot_clock = iter([(3_600.0, 3_600.0), (3_605.0, 3_605.0)])  # (boot clock, awake clock)
+    monkeypatch.setattr(psutil_provider, "_clocks", lambda: next(boot_clock))
+    wall = iter([DAY0 + 9 * HOUR + 1, DAY0 + 8 * HOUR + 6])
+    monkeypatch.setattr(psutil_provider, "time", SimpleNamespace(time=lambda: next(wall)))
+    listed = [build]
+    monkeypatch.setattr(psutil, "process_iter", lambda: iter(listed))
+    provider, sampler = psutil_provider.PsutilProvider(), Sampler()
+    sampler.ingest(provider.snapshot())
+    listed.append(compiler)
+    batch = sampler.ingest(provider.snapshot())
+    assert batch is not None and not batch.gap
+    rules = RuleSet(rule=(Rule(workload="builds", exe=("make",), include_children=True),))
+    assert names(Attributor(rules).assign(batch.processes)) == {10: "builds", 11: "builds"}
+
+
 def test_include_children_overrides_the_global_setting_both_ways() -> None:
     rules = RuleSet(
         rule=(
@@ -144,7 +177,7 @@ def test_an_inherited_workload_lasts_for_the_life_of_the_process() -> None:
     second = names(attributor.assign(later))
     assert [first[pid] for pid in (21, 22, 23)] == ["agent"] * 3
     assert [second[pid] for pid in (21, 22, 23)] == ["agent", "agent", "db"]
-    assert attributor.changes == [(ProcessKey(pid=23, started=123.0), "agent", "db")]
+    assert attributor.changes == [(ProcessKey(pid=23, started=123), "agent", "db")]
     gone = names(attributor.assign(later[:3], exited=[kids[1].key]))  # forgotten once exited
     assert (gone[21], gone[22]) == ("agent", "services")
     attributor.assign(later[:3], {kids[0].key: "agent:run"})  # 21 joins a kernel group late

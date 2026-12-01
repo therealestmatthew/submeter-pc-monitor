@@ -10,7 +10,6 @@ import types
 from datetime import date
 from pathlib import Path
 
-import psutil
 import pytest
 from builders import DAY0, HOUR
 
@@ -64,6 +63,8 @@ def test_the_windows_lock_makes_the_calls_windows_expects(
     fake = types.ModuleType("msvcrt")
     fake.LK_NBLCK, fake.LK_UNLCK, fake.locking = 2, 0, locking  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "msvcrt", fake)
+    # the Windows start stamp needs Windows itself, so the stamp comes from a stand-in
+    monkeypatch.setattr("submeter.store.files.start_stamp", lambda pid: 7_000 + pid, raising=False)
     monkeypatch.setattr(sys, "platform", "win32")
     path = tmp_path / "collector.lock"
     first, second = InstanceLock(path), InstanceLock(path)
@@ -149,9 +150,21 @@ def test_holder_names_only_the_live_holder_of_a_held_lock(tmp_path: Path) -> Non
     assert crashed.pid_file.exists() and InstanceLock(path).holder() is None
     with InstanceLock(path) as lock:
         assert lock.holder() == os.getpid()
-        started = psutil.Process().create_time()
-        lock.pid_file.write_text(f"{os.getpid()} {started + 1}", encoding="ascii")
+        pid, started, *boot = lock.pid_file.read_text(encoding="ascii").split()
+        lock.pid_file.write_text(" ".join([pid, str(int(started) + 1), *boot]), encoding="ascii")
         assert lock.holder() is None  # that pid now names a process that started at another time
+
+
+def test_the_pid_file_records_the_integer_start_stamp(tmp_path: Path) -> None:
+    """I43: the pid file holds the same integer stamp as the process's key, and the boot id on
+    Linux, where that stamp counts from boot."""
+    from submeter.providers.psutil_provider import boot_id, start_stamp
+
+    with InstanceLock(tmp_path / "collector.lock") as lock:
+        pid, stamp, *boot = lock.pid_file.read_text(encoding="ascii").split()
+        assert (int(pid), int(stamp)) == (os.getpid(), start_stamp(os.getpid()))
+        assert boot == ([boot_id()] if sys.platform == "linux" else [])
+        assert lock.holder() == os.getpid()
 
 
 def test_acquire_waits_for_a_lock_freed_late(tmp_path: Path) -> None:

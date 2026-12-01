@@ -71,10 +71,16 @@ class Capability(Record):
 
 
 class ProcessKey(Record):
-    """A process is identified by pid plus start time, never by pid alone."""
+    """A process is identified by pid plus start time, never by pid alone.
+
+    started is the platform's integer start stamp: on Linux the clock ticks from boot to the
+    start, field 22 of /proc/PID/stat, read with the Snapshot's boot_id; on Windows CreateTime,
+    the FILETIME integer of 100 ns units since 1601 in UTC. A process whose start time cannot
+    be read has no key: it is only counted in Snapshot.start_unread_processes (I42 (b)).
+    """
 
     pid: int
-    started: float
+    started: int
 
 
 class ProcessCounters(Record):
@@ -86,7 +92,7 @@ class ProcessCounters(Record):
     name: str = ""
     cmdline: tuple[str, ...] | None = Field(default=None, repr=False)
     cwd: str | None = Field(default=None, repr=False)
-    cpu_s: float
+    cpu_s: float | None  # None: the read was refused or failed, never a stand-in 0
     children_cpu_s: float | None = None  # Linux cutime + cstime of reaped children; not read yet
     io_read_bytes: int | None = None
     io_write_bytes: int | None = None
@@ -129,13 +135,24 @@ class SystemCounters(Record):
 
 
 class Snapshot(Record):
-    """Everything one provider call returned, stamped with both clocks."""
+    """Everything one provider call returned, stamped with both clocks.
+
+    started_per_s and started_origin_s place a start stamp on the interval clock, at
+    started_origin_s + started / started_per_s. On Linux the stamps count clock ticks from boot,
+    as CLOCK_BOOTTIME does, so the origin is 0. On Windows CreateTime is wall-clock time, so the
+    origin is where 1601 falls on the interval clock as this snapshot read it, and a wall-clock
+    step moves it (CQ-11). started_per_s is None when the stamps cannot be placed.
+    """
 
     taken_at: float
     monotonic: float  # the interval clock, which counts suspend: CLOCK_BOOTTIME, QPC on Windows
     processes: tuple[ProcessCounters, ...]
     system: SystemCounters
     awake: float | None = None  # a clock that stops during suspend; None when it was not read
+    boot_id: str | None = None  # Linux: the boot the start stamps count from; None on Windows
+    start_unread_processes: int | None = None  # processes left out: no start time, no key
+    started_per_s: int | None = None  # start-stamp units per second
+    started_origin_s: float = 0.0  # the interval clock's reading at start stamp 0
 
 
 class ProcessSample(Record):
@@ -182,6 +199,7 @@ class SampleBatch(Record):
     start_unread_processes: int | None = None  # processes left out: no start time, no key
     clock_step: bool | None = None  # the wall clock stepped during this interval
     expected_interval_s: float | None = None  # the cadence the sampler was asked for
+    boot_id: str | None = None  # Linux: the boot the processes' start stamps count from
 
 
 class WorkloadSample(Record):

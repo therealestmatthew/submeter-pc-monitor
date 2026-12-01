@@ -8,7 +8,10 @@ or a Submeter pid, a process keeps its workload for life, unless it execs into a
 program a rule matches.
 
 A parent link counts only if the parent started no later than the child,
-because operating systems reuse process ids.
+because operating systems reuse process ids. Start stamps are the platform's
+integers: on Linux they count clock ticks from boot, so a wall-clock step does
+not reorder a parent and its child; on Windows they are CreateTime, wall-clock
+time, where a step back between the two starts still cuts the link (CQ-11).
 """
 
 from __future__ import annotations
@@ -161,7 +164,7 @@ class Attributor:
             if known is not None:
                 return known
             parent = by_pid.get(process.parent_pid) if process.parent_pid is not None else None
-            if parent is not None and (
+            if parent is not None and (  # both stamps are on one clock: boot ticks on Linux
                 parent.key.pid == process.key.pid or parent.key.started > process.key.started
             ):
                 parent = None  # a reused pid, not the process that started this one
