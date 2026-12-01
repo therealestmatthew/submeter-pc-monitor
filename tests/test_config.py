@@ -90,3 +90,163 @@ def test_workload_names_are_checked() -> None:
             Rule(workload=name, exe=("x.exe",))
     for pattern in ("build*", "machine"):
         assert AlertRule(name="a", workload=pattern, metric="cpu_cores", above=1).workload
+
+
+# ---- R111, R84, I50, I57, I68, B7: settings validation ------------------------------------------
+EXAMPLE_SETTINGS = Path(__file__).resolve().parent.parent / "examples" / "submeter.toml"
+ALERT_METRICS = (
+    "cpu_cores",
+    "memory_bytes",
+    "processes",
+    "io_bytes_per_s",
+    "commit_fraction",
+    "throttled",
+    "overhead_fraction",
+)
+
+
+def _problems(tmp_path: Path, text: str) -> list[str]:
+    """Load a settings file that must be refused and return its problem lines."""
+    file = tmp_path / "submeter.toml"
+    file.write_text(text)
+    with pytest.raises(ConfigError) as caught:
+        load_settings(file)
+    return caught.value.problems
+
+
+def test_a_misspelt_threshold_name_is_refused(tmp_path: Path) -> None:
+    problems = _problems(tmp_path, "[verdict.thresholds]\ncpu_tim = 0.9\n")
+    assert any("cpu_tim" in problem for problem in problems), problems
+
+
+def test_an_alert_metric_outside_the_seven_is_refused(tmp_path: Path) -> None:
+    problems = _problems(
+        tmp_path,
+        '[[alerts.rules]]\nname = "hot cpu"\nworkload = "browser"\n'
+        'metric = "cpu_percent"\nabove = 50\n',
+    )
+    text = " | ".join(problems)
+    assert "hot cpu" in text and "cpu_percent" in text, problems
+    for metric in ALERT_METRICS:
+        assert metric in text, (metric, problems)
+
+
+@pytest.mark.parametrize(
+    ("metric", "workload", "applies_to"),
+    [
+        pytest.param("commit_fraction", "agent:*", "machine", id="commit_fraction-agent:*"),
+        pytest.param("throttled", "agent:*", "machine", id="throttled-agent:*"),
+        pytest.param("overhead_fraction", "machine", "submeter", id="overhead_fraction-machine"),
+    ],
+)
+def test_a_metric_on_a_workload_it_does_not_apply_to_is_refused(
+    tmp_path: Path, metric: str, workload: str, applies_to: str
+) -> None:
+    problems = _problems(
+        tmp_path,
+        f'[[alerts.rules]]\nname = "wrong place"\nworkload = "{workload}"\n'
+        f'metric = "{metric}"\nabove = 0.5\n',
+    )
+    text = " | ".join(problems)
+    assert "wrong place" in text and metric in text, problems
+    assert f"'{applies_to}'" in text, problems
+
+
+def test_retention_raw_under_24h_is_refused_with_the_range(tmp_path: Path) -> None:
+    problems = _problems(tmp_path, '[storage.retention]\nraw = "23h"\n')
+    assert any(
+        problem.startswith("storage.retention.raw:") and "24h to 30d" in problem
+        for problem in problems
+    ), problems
+
+
+# One row per setting with a finite range: the dotted setting, the range as the message
+# gives it, the value just below the low bound, the low bound, the high bound and the value
+# just above it. The seven bounds of B7 are marked; retention.executables has none (Q15).
+BOUNDED_SETTINGS: list[tuple[str, str, object, object, object, object]] = [
+    ("sampling.active_interval", "250ms to 10s", "249ms", "250ms", "10s", "10001ms"),
+    ("sampling.idle_interval", "1s to 60s", "999ms", "1s", "60s", "61s"),
+    ("sampling.idle_after", "10s to 10m", "9s", "10s", "10m", "601s"),
+    ("sampling.uss_interval", "10s to 5m", "9s", "10s", "5m", "301s"),
+    ("sampling.uss_top_n", "0 to 200", -1, 0, 200, 201),
+    ("sampling.gpu_interval", "1s to 30s", "999ms", "1s", "30s", "31s"),
+    ("sampling.thermal_interval", "1s to 60s", "999ms", "1s", "60s", "61s"),
+    ("sampling.network_interval", "1s to 60s", "999ms", "1s", "60s", "61s"),
+    ("sampling.on_battery_multiplier", "1 to 10", 0.9, 1, 10, 10.1),
+    ("sampling.overhead_limit.idle", "0.5% to 10%", "0.4%", "0.5%", "10%", "10.1%"),
+    ("sampling.overhead_limit.active", "0.5% to 10%", "0.4%", "0.5%", "10%", "10.1%"),
+    ("storage.disk_budget", "100MB to 1TB", "99MB", "100MB", "1TB", "1025GB"),  # B7
+    ("storage.keyframe_interval", "1m to 1h", "59s", "1m", "1h", "61m"),
+    ("storage.change_threshold.cpu_points", "0 to 100", -0.1, 0, 100, 100.1),
+    ("storage.change_threshold.memory", "0 to 1GB", -1, 0, "1GB", "1025MB"),  # B7
+    ("storage.retention.raw", "24h to 30d", "23h", "24h", "30d", "31d"),  # B7
+    ("storage.backups.keep", "1 to 30", 0, 1, 30, 31),
+    ("analysis.leak.min_duration", "10m to 24h", "9m", "10m", "24h", "25h"),  # B7
+    ("analysis.leak.min_slope", "1MB/h to 10GB/h", "1023KB/h", "1MB/h", "10GB/h", "11GB/h"),  # B7
+    ("verdict.window", "1m to 1h", "59s", "1m", "1h", "61m"),  # B7
+    ("alerts.cooldown", "1m to 24h", "59s", "1m", "24h", "25h"),  # B7
+    ("attribution.unattributed_alert", "0% to 100%", -0.01, "0%", "100%", "101%"),
+    ("api.port", "1024 to 65535", 1023, 1024, 65535, 65536),
+]
+BOUND_CASES = [
+    pytest.param(setting, allowed, outside, at, id=f"{setting}-{side}")
+    for setting, allowed, below, low, high, above in BOUNDED_SETTINGS
+    for side, outside, at in (("low", below, low), ("high", above, high))
+]
+
+
+def _nested(dotted: str, value: object) -> dict[str, object]:
+    """{"a": {"b": value}} for "a.b"."""
+    *parents, leaf = dotted.split(".")
+    tree: dict[str, object] = {leaf: value}
+    for part in reversed(parents):
+        tree = {part: tree}
+    return tree
+
+
+@pytest.mark.parametrize(("setting", "allowed", "outside", "at"), BOUND_CASES)
+def test_each_bounded_setting_just_outside_its_bound_is_refused(
+    setting: str, allowed: str, outside: object, at: object
+) -> None:
+    with pytest.raises(ConfigError) as caught:
+        load_settings(overrides=_nested(setting, outside))
+    problems = caught.value.problems
+    assert any(
+        problem.startswith(f"{setting}:") and f"allowed range, {allowed}" in problem
+        for problem in problems
+    ), problems
+    load_settings(overrides=_nested(setting, at))
+
+
+# The bounded settings held as floats: NaN reaches their range check, which must refuse it
+# with the range. A NaN for an integer setting (a count, a port or a size in bytes) is
+# refused before that, as not a whole number or not a size.
+INTEGER_SETTINGS = frozenset(
+    {
+        "sampling.uss_top_n",
+        "storage.disk_budget",
+        "storage.change_threshold.memory",
+        "storage.backups.keep",
+        "api.port",
+    }
+)
+FLOAT_BOUNDED_SETTINGS = [
+    pytest.param(setting, allowed, id=setting)
+    for setting, allowed, *_ in BOUNDED_SETTINGS
+    if setting not in INTEGER_SETTINGS
+]
+
+
+@pytest.mark.parametrize(("setting", "allowed"), FLOAT_BOUNDED_SETTINGS)
+def test_nan_for_a_bounded_setting_is_refused_with_the_range(setting: str, allowed: str) -> None:
+    with pytest.raises(ConfigError) as caught:
+        load_settings(overrides=_nested(setting, float("nan")))
+    problems = caught.value.problems
+    assert any(
+        problem.startswith(f"{setting}:") and f"allowed range, {allowed}" in problem
+        for problem in problems
+    ), problems
+
+
+def test_the_example_settings_file_still_loads() -> None:
+    load_settings(EXAMPLE_SETTINGS)

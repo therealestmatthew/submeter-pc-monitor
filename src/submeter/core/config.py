@@ -7,16 +7,20 @@ overrides. Every value remembers which layer it came from, which is what
 
 Out-of-range values are refused with the allowed range in the message. Nothing
 is clamped, and unknown keys are errors, so a typo cannot silently do nothing.
+Every duration, size, rate and fraction setting that version 1 uses has a finite
+range. The settings version 1 does not use are kept, marked unused, and get no
+new range (I57).
 """
 
 from __future__ import annotations
 
+import math
 import re
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Final, Literal, get_args
 
 from pydantic import (
     AfterValidator,
@@ -32,16 +36,56 @@ from submeter.core.models import Confidence, Record, Severity
 from submeter.core.names import WorkloadPattern
 from submeter.core.units import (
     Duration,
-    Fraction,
-    Rate,
-    Size,
     duration_range,
+    format_size,
     fraction_range,
     parse_duration,
     parse_percent,
+    parse_rate,
+    parse_size,
 )
 
 ENV_PREFIX = "SUBMETER_"
+
+
+def number_range(low: float, high: float) -> Callable[[float], float]:
+    """Build a validator that refuses a plain number outside low..high and says so."""
+
+    def check(value: float) -> float:
+        if not low <= value <= high:
+            raise ValueError(f"{value:g} is outside the allowed range, {low:g} to {high:g}")
+        return value
+
+    return check
+
+
+def size_range(low: str | int, high: str | int) -> Callable[[int], int]:
+    """Build a validator that refuses a size outside low..high, named as the setting writes it."""
+    lowest, highest = parse_size(low), parse_size(high)
+
+    def check(value: int) -> int:
+        if not lowest <= value <= highest:
+            shown = format_size(value)
+            raise ValueError(f"{shown} is outside the allowed range, {low} to {high}")
+        return value
+
+    return check
+
+
+def rate_range(low: str, high: str) -> Callable[[float], float]:
+    """Build a validator that refuses a rate outside low..high, showing the value per hour."""
+    lowest, highest = parse_rate(low), parse_rate(high)
+
+    def check(value: float) -> float:
+        if not lowest <= value <= highest:
+            # format_size rounds, which NaN and infinity cannot do, so show those as they are.
+            per_hour = value * 3600
+            shown = f"{format_size(per_hour) if math.isfinite(per_hour) else per_hour}/h"
+            raise ValueError(f"{shown} is outside the allowed range, {low} to {high}")
+        return value
+
+    return check
+
 
 ActiveInterval = Annotated[
     float, BeforeValidator(parse_duration), AfterValidator(duration_range("250ms", "10s"))
@@ -67,6 +111,27 @@ KeyframeInterval = Annotated[
 OverheadShare = Annotated[
     float, BeforeValidator(parse_percent), AfterValidator(fraction_range("0.5%", "10%"))
 ]
+# The seven bounds of B7 (the owner, 2026-12-01). Each bound itself is allowed.
+RawRetention = Annotated[
+    float, BeforeValidator(parse_duration), AfterValidator(duration_range("24h", "30d"))
+]
+DiskBudget = Annotated[int, BeforeValidator(parse_size), AfterValidator(size_range("100MB", "1TB"))]
+ChangeMemory = Annotated[int, BeforeValidator(parse_size), AfterValidator(size_range(0, "1GB"))]
+LeakDuration = Annotated[
+    float, BeforeValidator(parse_duration), AfterValidator(duration_range("10m", "24h"))
+]
+LeakSlope = Annotated[
+    float, BeforeValidator(parse_rate), AfterValidator(rate_range("1MB/h", "10GB/h"))
+]
+VerdictWindow = Annotated[
+    float, BeforeValidator(parse_duration), AfterValidator(duration_range("1m", "1h"))
+]
+AlertCooldown = Annotated[
+    float, BeforeValidator(parse_duration), AfterValidator(duration_range("1m", "24h"))
+]
+UnattributedShare = Annotated[
+    float, BeforeValidator(parse_percent), AfterValidator(fraction_range("0%", "100%"))
+]
 
 
 class OverheadLimit(Record):
@@ -80,30 +145,31 @@ class Sampling(Record):
     idle_interval: IdleInterval = 5.0
     idle_after: IdleAfter = 60.0
     uss_interval: UssInterval = 30.0
-    uss_top_n: int = Field(default=25, ge=0, le=200)
+    uss_top_n: Annotated[int, AfterValidator(number_range(0, 200))] = 25
     gpu_interval: GpuInterval = 2.0
-    thermal_interval: SlowInterval = 5.0
-    network_interval: SlowInterval = 5.0
-    on_battery_multiplier: float = Field(default=2.0, ge=1.0, le=10.0)
+    thermal_interval: SlowInterval = 5.0  # not used in version 1; its range came before I57
+    network_interval: SlowInterval = 5.0  # not used in version 1; its range came before I57
+    on_battery_multiplier: Annotated[float, AfterValidator(number_range(1, 10))] = 2.0
     overhead_limit: OverheadLimit = OverheadLimit()
 
 
 class Retention(Record):
-    raw: Duration = 48 * 3600.0
+    raw: RawRetention = 48 * 3600.0
+    # Not used in version 1, which deletes no history rows (Q15), so it has no range.
     executables: Duration = 365 * 86400.0
 
 
 class Backups(Record):
-    keep: int = Field(default=3, ge=1, le=30)
+    keep: Annotated[int, AfterValidator(number_range(1, 30))] = 3
 
 
 class ChangeThreshold(Record):
-    cpu_points: float = Field(default=0.5, ge=0.0, le=100.0)
-    memory: Size = 8 * 1024**2
+    cpu_points: Annotated[float, AfterValidator(number_range(0, 100))] = 0.5
+    memory: ChangeMemory = 8 * 1024**2
 
 
 class Storage(Record):
-    disk_budget: Size = 2 * 1024**3
+    disk_budget: DiskBudget = 2 * 1024**3
     keyframe_interval: KeyframeInterval = 600.0
     change_threshold: ChangeThreshold = ChangeThreshold()
     retention: Retention = Retention()
@@ -111,15 +177,19 @@ class Storage(Record):
 
 
 class Leak(Record):
-    min_duration: Duration = 2 * 3600.0
-    min_slope: Rate = 50 * 1024**2 / 3600.0
+    min_duration: LeakDuration = 2 * 3600.0
+    min_slope: LeakSlope = 50 * 1024**2 / 3600.0
 
 
 class SlowGrowth(Record):
+    """Not used in version 1, which has no slow-growth check, so no range (I57)."""
+
     window: Duration = 7 * 86400.0
 
 
 class Baseline(Record):
+    """Not used in version 1, which has no baseline anomaly check, so no range (I57)."""
+
     learning_period: Duration = 7 * 86400.0
     window: Duration = 14 * 86400.0
     sensitivity: float = Field(default=4.0, gt=0.0)
@@ -131,10 +201,55 @@ class Analysis(Record):
     baseline: Baseline = Baseline()
 
 
+class Threshold(Record):
+    """One verdict signal's on value and, on the far side of it, its off value.
+
+    A signal that has turned on stays on until it is back past its off value. None stands
+    for a value `docs/07-analysis.md` leaves to phase 4 (I50). A threshold written in a
+    settings file replaces both values of its default, so give both.
+    """
+
+    on: float | None = None
+    off: float | None = None
+
+
+class Thresholds(Record):
+    """The verdict thresholds, one named field per row of `docs/07-analysis.md`.
+
+    Shares are fractions, so 85% is 0.85. Any other name is refused.
+    """
+
+    run_queue: Threshold = Threshold(on=1.0)
+    cpu_time: Threshold = Threshold(on=0.85, off=0.80)
+    commit: Threshold = Threshold(on=0.85, off=0.82)
+    disk_queue: Threshold = Threshold()
+    disk_latency: Threshold = Threshold()
+    gpu_engine: Threshold = Threshold(on=0.90)
+    frequency: Threshold = Threshold(on=0.80)
+
+
 class Verdict(Record):
-    window: Duration = 300.0
+    window: VerdictWindow = 300.0
     min_confidence: Confidence = Confidence.MODERATE
-    thresholds: dict[str, float] = Field(default_factory=dict)
+    thresholds: Thresholds = Thresholds()
+
+
+AlertMetric = Literal[
+    "cpu_cores",
+    "memory_bytes",
+    "processes",
+    "io_bytes_per_s",
+    "commit_fraction",
+    "throttled",
+    "overhead_fraction",
+]
+ALERT_METRICS: Final[tuple[str, ...]] = get_args(AlertMetric)
+# The metrics that apply to one workload only. Every other metric applies to any workload.
+METRIC_WORKLOAD: Final[Mapping[str, str]] = {
+    "commit_fraction": "machine",
+    "throttled": "machine",
+    "overhead_fraction": "submeter",
+}
 
 
 class AlertRule(Record):
@@ -144,16 +259,36 @@ class AlertRule(Record):
 
     name: str
     workload: WorkloadPattern = "*"
-    metric: str
+    metric: AlertMetric
     above: float | None = None
     below: float | None = None
     duration: Duration = Field(default=0.0, alias="for")
     severity: Severity = Severity.WARNING
 
+    @model_validator(mode="before")
+    @classmethod
+    def _known_metric(cls, data: Any) -> Any:
+        if isinstance(data, Mapping) and "metric" in data and data["metric"] not in ALERT_METRICS:
+            raise ValueError(
+                f"alert rule {data.get('name', '')!r}: metric {data['metric']!r} is not one of "
+                + ", ".join(ALERT_METRICS)
+            )
+        return data
+
     @model_validator(mode="after")
     def _one_bound(self) -> AlertRule:
         if (self.above is None) == (self.below is None):
             raise ValueError("give exactly one of 'above' or 'below'")
+        return self
+
+    @model_validator(mode="after")
+    def _metric_applies(self) -> AlertRule:
+        only = METRIC_WORKLOAD.get(self.metric)
+        if only is not None and self.workload != only:
+            raise ValueError(
+                f"alert rule {self.name!r}: metric {self.metric!r} applies only to the "
+                f"workload {only!r}, not {self.workload!r}"
+            )
         return self
 
 
@@ -163,8 +298,8 @@ class Alerts(Record):
     `rules` holds the user's own rules. Built-in rules come with the alerts component.
     """
 
-    cooldown: Duration = 900.0
-    quiet_hours: str | None = None
+    cooldown: AlertCooldown = 900.0
+    quiet_hours: str | None = None  # not used in version 1, so not validated (I57, I68)
     channels: tuple[Literal["dashboard", "desktop"], ...] = ("dashboard", "desktop")
     rules: tuple[AlertRule, ...] = ()
 
@@ -172,7 +307,7 @@ class Alerts(Record):
 class Attribution(Record):
     rules_file: str = "rules.toml"
     inherit_from_parent: bool = True
-    unattributed_alert: Fraction = 0.10
+    unattributed_alert: UnattributedShare = 0.10
     max_workload_names: int = Field(default=200, ge=1)
 
 
@@ -198,11 +333,15 @@ class Providers(Record):
 
 
 class Api(Record):
-    port: int = Field(default=8787, ge=1024, le=65535)
+    """Not used in version 1, which has no API or MCP server (I57)."""
+
+    port: Annotated[int, AfterValidator(number_range(1024, 65535))] = 8787
     mcp_enabled: bool = False
 
 
 class Ui(Record):
+    """Not used in version 1 (I57)."""
+
     units: Literal["GiB", "GB"] = "GiB"
     default_range: Duration = 3600.0
 

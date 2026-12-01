@@ -75,23 +75,23 @@ The overhead budget covers every Submeter process: the collector, the server and
 
 | Group | Setting | Default | Range | Why you would change it |
 | --- | --- | --- | --- | --- |
-| Storage | `retention.raw` | 48h | 24h or more; the upper bound is not set yet | Keep full detail longer for slow investigations |
-| Storage | `retention.executables` | 1y | Not set yet | How long the hourly per-executable summaries are kept |
-| Storage | `disk_budget` | 2GB | Not set yet | Raise on a large drive, lower on a laptop |
-| Storage | `change_threshold` | 0.5 pt CPU, 8MB | 0 to 100 pt CPU; memory not set yet | How much a process must change before a row is written |
+| Storage | `retention.raw` | 48h | 24h to 30d | Keep full detail longer for slow investigations |
+| Storage | `retention.executables` | 1y | No range in version 1 | Not used in version 1, which deletes no history rows, so the hourly per-executable summaries are kept. Later, how long they are kept |
+| Storage | `disk_budget` | 2GB | 100MB to 1TB | Raise on a large drive, lower on a laptop |
+| Storage | `change_threshold` | 0.5 pt CPU, 8MB | 0 to 100 pt CPU; memory 0 to 1GB | How much a process must change before a row is written |
 | Storage | `keyframe_interval` | 10m | 1m to 1h | How often every live process is written in full |
 | Storage | `backups.keep` | 3 | 1 to 30 | Copies of the history file to keep |
-| Analysis | `leak.min_duration` | 2h | Not set yet | Shorter catches leaks sooner and raises more false alarms |
-| Analysis | `leak.min_slope` | 50MB/h | Not set yet | Ignore growth too slow to matter within a day |
+| Analysis | `leak.min_duration` | 2h | 10m to 24h | Shorter catches leaks sooner and raises more false alarms |
+| Analysis | `leak.min_slope` | 50MB/h | 1MB/h to 10GB/h | Ignore growth too slow to matter within a day |
 | Analysis | `slow_growth.window` | 7d | No range in version 1 | Not used in version 1, which has no slow-growth check. Later, the daily minimums the slow-growth check fits: at least 7, which needs 8 days of hourly buckets |
 | Analysis | `baseline.learning_period` | 7d | No range in version 1 | Not used in version 1, which has no baseline anomaly check. Later, the days of history before anomalies are raised |
 | Analysis | `baseline.window` | 14d | No range in version 1 | Not used in version 1. Later, how far back the usual range looks |
 | Analysis | `baseline.sensitivity` | 4.0 | Above 0 | Not used in version 1. Later, the distance from normal, in spreads, that counts as an anomaly |
-| Verdict | `window` | 5m | Not set yet | How far back `submeter why` looks |
+| Verdict | `window` | 5m | 1m to 1h | How far back `submeter why` looks |
 | Verdict | `thresholds.*` | see the verdict table in [How it decides](07-analysis.md) | One named field per threshold in the settings table under the verdict table in [How it decides](07-analysis.md); any other name is refused | Tune each signal to your hardware |
 | Verdict | `min_confidence` | moderate | low, moderate, high | Below this the verdict reads Inconclusive |
 | Alerts | `rules[]` | 3 built in | The metrics in [What an alert rule can name](#what-an-alert-rule-can-name) | Your own thresholds per workload or system-wide |
-| Alerts | `cooldown` | 15m | Not set yet | Minimum gap between repeats of the same alert |
+| Alerts | `cooldown` | 15m | 1m to 24h | Minimum gap between repeats of the same alert |
 | Alerts | `quiet_hours` | off | No range in version 1 | Not used in version 1, which has no desktop notifications. Later, it holds notifications overnight |
 | Alerts | `channels` | dashboard, desktop | No range in version 1 | Not used in version 1, where every alert is a finding. Later, it says where alerts appear. Nothing is sent off the machine |
 | Attribution | `rules_file` | rules.toml | A file path | Where workload rules live |
@@ -104,7 +104,7 @@ The overhead budget covers every Submeter process: the collector, the server and
 | API and UI | `port, mcp_enabled` | 8787, false | `port` 1024 to 65535 | Not used in version 1, which has no API or MCP server. In version 1.1, `port` moves the API, and its default changes, because 8787 is also the default of Wrangler's dev server |
 | API and UI | `units, default_range` | GiB, 1h | `units` GiB, GB | Not used in version 1. In version 1.1, how the dashboard opens |
 
-Every duration, size, rate and fraction setting that version 1 uses has a finite range, and a value outside it is refused. Where the table says not set yet, the bounds are still to be chosen. The settings that version 1 does not use get no new range.
+Every duration, size, rate and fraction setting that version 1 uses has a finite range, and a value outside it is refused. Each bound itself is allowed. The upper bound of `retention.raw` and the ranges of `disk_budget`, `change_threshold` memory, `leak.min_duration`, `leak.min_slope`, verdict `window` and `cooldown` are the owner's choice of 1 December 2026. The settings that version 1 does not use get no new range.
 
 ## How configuration behaves
 
