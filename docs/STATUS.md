@@ -55,7 +55,7 @@ States: `not started`, `held` (blocked by a decision, section 6), `dispatched`, 
 | P0-W6-T1 | Tests for the behaviours the mutation check left unguarded | M | either | P0-W5-T1, P0-W4-T2 | — | not started | | | | |
 | P0-W6-T2 | Probe 2: the bulk snapshot and the Rust trigger | L | Windows (CI-W) | P0-W5-T1, P0-W4-T1 | — | not started | | | | |
 
-15 planned builder tasks: 5 of size S, 5 M, 5 L. One unplanned builder task was added on 2026-11-28 (P0-W3-T4, section 10), which makes 16.
+15 planned builder tasks: 5 of size S, 5 M, 5 L. One unplanned builder task was added on 2026-11-28 (P0-W3-T4, section 10), which makes 16. A second was added on 2026-12-01 (P0-W5-T3, section 10), which makes 17.
 
 | Owner task | What | Time | When | Depends on | Blocked by | State | Branch | Merge commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
