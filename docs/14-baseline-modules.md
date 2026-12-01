@@ -59,19 +59,19 @@ The table gives the same links module by module. "Nothing yet" means the caller 
 | Module | Lines | Imports | Imported by |
 | --- | --- | --- | --- |
 | [`core.units`](../src/submeter/core/units.py) | 140 | nothing in the package | cli, core.config |
-| [`core.models`](../src/submeter/core/models.py) | 204 | nothing in the package | analysis.growth, attribution.rules, collector.sampler, core.config, providers.base, providers.psutil_provider, store.query, store.raw, store.rollup |
+| [`core.models`](../src/submeter/core/models.py) | 273 | nothing in the package | analysis.growth, attribution.rules, collector.sampler, core.config, providers.base, providers.psutil_provider, store.query, store.raw, store.rollup |
 | [`core.histogram`](../src/submeter/core/histogram.py) | 97 | nothing in the package | store.rollup |
-| [`core.config`](../src/submeter/core/config.py) | 315 | core.models, core.names, core.units | cli |
+| [`core.config`](../src/submeter/core/config.py) | 314 | core.models, core.names, core.units | cli |
 | [`core.names`](../src/submeter/core/names.py) | 31 | nothing in the package | attribution.rules, core.config |
 | [`privacy.redact`](../src/submeter/privacy/redact.py) | 94 | nothing in the package | store.raw |
 | [`providers.base`](../src/submeter/providers/base.py) | 36 | core.models | cli |
 | [`providers.psutil_provider`](../src/submeter/providers/psutil_provider.py) | 164 | core.models | cli |
 | [`collector.sampler`](../src/submeter/collector/sampler.py) | 105 | core.models | cli |
 | [`attribution.rules`](../src/submeter/attribution/rules.py) | 282 | core.models, core.names | cli |
-| [`store.files`](../src/submeter/store/files.py) | 313 | nothing in the package | cli, store.raw |
+| [`store.files`](../src/submeter/store/files.py) | 289 | nothing in the package | cli, store.raw |
 | [`store.raw`](../src/submeter/store/raw.py) | 350 | core.models, privacy.redact, store.files | nothing yet |
 | [`store.rollup`](../src/submeter/store/rollup.py) | 185 | core.histogram, core.models | nothing yet |
-| [`store.query`](../src/submeter/store/query.py) | 55 | core.models | nothing yet |
+| [`store.query`](../src/submeter/store/query.py) | 48 | core.models | nothing yet |
 | [`analysis.growth`](../src/submeter/analysis/growth.py) | 109 | core.models | nothing yet |
 | [`cli`](../src/submeter/cli/__init__.py) | 241 in 6 modules | attribution.rules, collector.sampler, core.config, core.units, providers.base, providers.psutil_provider, store.files | entry point |
 
@@ -132,7 +132,7 @@ Converts "250ms", "48h", "2GB", "50MB/h" and "1%" into seconds, bytes, bytes per
 
 ### `src/submeter/core/models.py`
 
-204 lines · [open the file](../src/submeter/core/models.py)
+273 lines · [open the file](../src/submeter/core/models.py)
 
 The frozen records passed between layers: counters, samples, workload totals, buckets, findings and capabilities.
 
@@ -146,13 +146,21 @@ The frozen records passed between layers: counters, samples, workload totals, bu
   - ProcessCounters has an optional children_cpu_s, for the Linux child time of children a process has reaped. No provider fills it yet.
   - Bucket carries everything needed to merge buckets exactly: sums, extremes, a time-weighted mean, two histograms, covered seconds, capacity in core-seconds, and the shortest and longest interval it contains.
   - GroupTotals holds what the kernel counted for one tagged group over one interval: CPU time, I/O (None when the group cannot report it) and process count.
-  - Not here yet: separate fields for the two memory units. memory_bytes holds the unit read every tick, and the unit for workload totals, USS or PSS with the time it was read, is a planned field.
+  - The two memory units are separate fields. memory_bytes holds the growth unit read every tick; memory_total_unit_bytes holds the unit for workload totals, USS (PSS on Linux), with memory_total_unit_read_at on process records and memory_total_unit_age_s on workload samples and buckets.
   - Pydantic leaves the refused input out of a record's validation error, and the repr of a process record leaves out its command line and working folder, so neither can carry them into a log. A validator's own message can still name a settings value, as the redact-pattern and workload-name checks do.
   - No behaviour lives here.
-  - Not here yet: fields for most rows of the metric catalogue in `docs/06-storage.md`, busy time per core in SampleBatch, which holds one summed figure, an opaque value in Availability, and an epoch on WorkloadSample. A planned task adds them before parallel work starts, each catalogue field optional with None meaning unavailable (finding R112).
-  - Not here yet (finding R145, planned): Tier.MINUTE is removed.
+  - Every catalogue field version 1 collects is on the records, optional, with None meaning unavailable (R112). The gap flag on WorkloadSample is the only new field with a non-None default (False). Per-core figures are tuples indexed by logical processor (alias PerCore); figures per GPU engine type or per adapter are tuples of (name, value) pairs sorted by name (ByEngine, ByAdapter), because a frozen record holds no dict.
+  - SystemCounters: cpu_busy_s (existing, per core, cumulative), cpu_idle_s, cpu_interrupt_s, cpu_dpc_s: PerCore | None (cumulative); cpu_frequency_mhz, cpu_base_frequency_mhz: PerCore | None; commit_used_bytes, commit_limit_bytes: int | None; page_reads, page_writes: int | None (cumulative operations); disk_queue_length: float | None; disk_latency_s: float | None (mean time per transfer); run_queue: int | None; on_battery: bool | None; gpu_engine_busy_s: ByEngine | None (cumulative busy seconds); vram_used_bytes, vram_total_bytes: ByAdapter | None.
+  - ProcessCounters and ProcessSample: handles: int | None; system_process: bool | None (the kernel's own work); memory_total_unit_bytes: int | None; memory_total_unit_read_at: float | None (wall clock); gpu_engine_busy_s: ByEngine | None (cumulative on counters, the interval's seconds on samples).
+  - SampleBatch: cpu_busy_per_core_s: PerCore | None beside the machine total cpu_busy_s: float, which stays (C4); awake_s: float | None; capped_deltas: int | None; start_unread_processes: int | None; clock_step: bool | None; expected_interval_s: float | None.
+  - WorkloadSample: gap: bool = False; awake_s: float | None; memory_total_unit_bytes: int | None; memory_total_unit_age_s: float | None; gpu_engine_busy_s: ByEngine | None; io_missing, memory_missing, gpu_missing: int | None (processes with no reading, so the sum is partial). No epoch: the server assigns epochs, and the raw SCHEMA_VERSION stays 1 (I9).
+  - Bucket: awake_s: float | None; memory_total_unit_max: int | None; memory_total_unit_mean: float | None; memory_total_unit_age_s: float | None; gpu_engine_percent_max, gpu_engine_percent_mean: ByEngine | None.
+  - GroupTotals: processes_started, processes_active: int | None; peak_commit_bytes: int | None, never current memory and never added to it.
+  - Availability has OPAQUE, for a process that holds work it does not show, such as the WSL2 VM.
+  - No writer fills the new fields yet; P0-W4-T1 copies the process fields across in the sampler.
+  - Tier has two members, RAW and HOUR (R145).
 - **Builds toward:** Component 01, core.models
-- **Provides:** `Record`, `Availability`, `AccountingSource`, `Severity`, `Confidence`, `Tier`, `Capability`, `ProcessKey`, `ProcessCounters`, `SystemCounters`, `Snapshot`, `ProcessSample`, `SampleBatch`, `WorkloadSample`, `Bucket`, `Finding`, `GroupTotals`
+- **Provides:** `Record`, `Availability`, `AccountingSource`, `Severity`, `Confidence`, `Tier`, `Capability`, `ProcessKey`, `ProcessCounters`, `SystemCounters`, `Snapshot`, `ProcessSample`, `SampleBatch`, `WorkloadSample`, `Bucket`, `Finding`, `GroupTotals`, `PerCore`, `ByEngine`, `ByAdapter`
 - **Imports:** pydantic
 - **Imported by:** [`analysis.growth`](../src/submeter/analysis/growth.py), [`attribution.rules`](../src/submeter/attribution/rules.py), [`collector.sampler`](../src/submeter/collector/sampler.py), [`core.config`](../src/submeter/core/config.py), [`providers.base`](../src/submeter/providers/base.py), [`providers.psutil_provider`](../src/submeter/providers/psutil_provider.py), [`store.query`](../src/submeter/store/query.py), [`store.raw`](../src/submeter/store/raw.py), [`store.rollup`](../src/submeter/store/rollup.py)
 
@@ -176,7 +184,7 @@ A 64-bin histogram that merges by adding bins and returns percentiles.
 
 ### `src/submeter/core/config.py`
 
-315 lines · [open the file](../src/submeter/core/config.py)
+314 lines · [open the file](../src/submeter/core/config.py)
 
 Builds one immutable Settings object from defaults, submeter.toml, environment variables and overrides, and records where each value came from.
 
@@ -184,7 +192,7 @@ Builds one immutable Settings object from defaults, submeter.toml, environment v
 - **Worth knowing:**
   - Every default in the tables of `docs/08-configuration.md`, and every range in its sampling table, was checked against this module. A value outside a range the module holds is refused, with the range in the error.
   - Not here yet: most ranges in the other-settings table of docs/08. Retention, the disk budget, the memory change threshold, the leak settings, the verdict window, the cooldown and unattributed_alert take any number, a negative one included; retention, the leak settings, the verdict window, the cooldown and unattributed_alert also take NaN. A planned task adds their ranges, with retention.raw at least 24h (finding R111).
-  - Not here yet (finding R145, planned): Retention.minute, which docs/08 does not list, is removed; until then storage.retention.minute is still accepted.
+  - Retention holds raw and executables only; storage.retention.minute is refused as an unknown key (R145).
   - Unknown keys are errors, so a typo cannot silently do nothing. The exception is `verdict.thresholds`, still a free mapping of names to numbers, which accepts a misspelt name; the same planned task makes it a model with one named field per threshold in the verdict settings table of `docs/07-analysis.md`.
   - Alert rules are structured fields. The TOML key "for" maps to the field duration. A rule's metric is not yet checked against the seven ids in docs/08, or against the workload it applies to; the planned task adds both checks.
   - Each of `privacy.redact_patterns` must compile as a regular expression. A bad one is refused, and the error names it.
@@ -321,17 +329,17 @@ Gives every process exactly one workload, with the reason, and totals a batch by
 
 ### `src/submeter/store/files.py`
 
-313 lines · [open the file](../src/submeter/store/files.py)
+289 lines · [open the file](../src/submeter/store/files.py)
 
-The file map: where settings, data and state live on each platform, the name of the file for a given day or week, which files have expired, and the lock that stops two copies running.
+The file map: where settings, data and state live on each platform, the name of the file for a given day, which files have expired, and the lock that stops two copies running.
 
 - **Why it exists:** No other module builds a path by hand, so the layout can change in one place (finding R30).
 - **Worth knowing:**
   - `SUBMETER_HOME` moves everything under one folder. The tests use it.
   - `ensure()` makes every Submeter folder with mode 0o700, which Python 3.12.4 and later turn into an access control list for the current user and administrators on Windows, and on POSIX tightens a folder that already exists to 0700. `readable_by_others()` lists every path under the settings, data and state folders that other users can read, or returns None on Windows, where mode bits mean nothing. A test runs under umask 0022.
-  - Raw files are named by UTC day, minute files by ISO week.
-  - A file expires only once its whole day or week ended longer ago than the retention. A raw day also waits until the server's rolled-up-until mark, which the caller passes in, has passed its end, so no day goes before its hourly buckets are built.
-  - Not here yet (finding R145, planned): version 1 has no minute tier. A planned task removes minute_dir, minute_file, expired_minute and disk_use()'s minute entry; until it lands the code still names and expires weekly minute files.
+  - Raw files are named by UTC day.
+  - A raw file expires only once its whole day ended longer ago than the retention, and only once the server's rolled-up-until mark, which the caller passes in, has passed its end, so no day goes before its hourly buckets are built.
+  - The store has two tiers, raw files and the history file; there is no minute folder, minute file or disk_use() minute entry (R145).
   - An expired raw day comes with its -wal and -shm, side files first, so a pass cut short leaves the .db to find on the next one.
   - The lock file is only ever locked, never written. The holder's process id and start time go in a file beside it, NAME.pid, created 0600 before it is written.
   - `holder()` names a process only when a non-blocking probe finds the lock held and the live process with that pid has the recorded start time. A pid file left by a holder that crashed, or a pid since reused, names nobody.
@@ -382,7 +390,7 @@ Folds samples into buckets, and buckets into wider buckets, keeping totals exact
   - Capacity is kept as core-seconds, covered seconds times logical cores, and merging sums it, so a merged percentage stays right across a change of core count. Each bucket also keeps the shortest and longest interval it contains, so a comparison across different intervals can be flagged.
   - Not here yet (findings R39 and R94, planned, I2): capacity worked out over awake seconds. Today it is covered seconds times logical cores, until the planned store task adds awake seconds.
   - A sample goes whole to the bucket that holds its end time. The raw reader selects the same half-open window, so an hour read and rolled up gives the same bucket as the whole day rolled up. A test checks it with ticks at fractional seconds.
-  - An hour merged from 60 minute buckets equals the hour built directly from samples. A test checks the sum, the mean, the extremes and the 95th percentile.
+  - An hour merged from sixty 60 s buckets equals the hour built directly from samples; roll_up and merge take any width, and query-time merges of raw rows use them (I39). A test checks the sum, the mean, the extremes and the 95th percentile.
   - Merging buckets from different series is refused.
   - Pure functions with no files. The writer for the history file is still to build.
 - **Builds toward:** Component 10, store.rollup
@@ -392,15 +400,14 @@ Folds samples into buckets, and buckets into wider buckets, keeping totals exact
 
 ### `src/submeter/store/query.py`
 
-55 lines · [open the file](../src/submeter/store/query.py)
+48 lines · [open the file](../src/submeter/store/query.py)
 
 Chooses the tier and step for a time window, and explains the choice.
 
 - **Why it exists:** Without a rule, a 7-day chart could mix raw and rolled-up data without saying so (finding R33).
 - **Worth knowing:**
-  - Picks raw samples while the raw data on disk covers the start of the window: the first tick of the oldest raw file left, which the caller passes in, so a raw day the disk budget has already deleted is never chosen. Otherwise it picks minute buckets while minute retention covers the start, and otherwise hourly buckets.
-  - Not here yet (finding R145, planned): the minute branch and choose_tier's minute_retention_s argument are removed, leaving raw samples merged to wider steps, or hourly buckets; until then the code falls back to minute buckets as described.
-  - Moves to a coarser tier, and then to wider steps, when the answer would hold more points than a chart can use.
+  - Picks raw samples while the raw data on disk covers the start of the window: the first tick of the oldest raw file left, which the caller passes in, so a raw day the disk budget has already deleted is never chosen. Otherwise it picks hourly buckets.
+  - Merges the chosen tier's rows into wider steps when the answer would hold more points than a chart can use; it does not move from raw to hourly for that.
   - Returns the reason as text, for the CLI and the report's charts to show.
 - **Builds toward:** Component 11, store.query
 - **Provides:** `TierChoice`, `choose_tier`
@@ -435,16 +442,16 @@ The command line, with the first five commands: doctor, top, config show, config
 - **Why it exists:** It proves the modules connect end to end, and it stays thin so that no logic hides in it.
 - **Worth knowing:**
   - One module per command group: doctor.py, top.py, config.py and store.py. Each defines its commands and register(app). `__init__.py` builds app and calls register(app) on every module of the package whose name does not start with an underscore, in sorted order, so a new command is a new module and edits no shared file (plan choice C8). A module without register stops the import of submeter.cli with an ImportError that names it.
-  - `_common.py` holds what several commands share: JsonFlag, FileOption and _load.
+  - `_common.py` holds what several commands share: JsonFlag, FileOption and the file loaders load_settings_file and load_rules_file.
   - submeter top takes two snapshots, attributes the difference and prints totals by workload.
   - doctor, top and store status accept --json. config show accepts --effective, which is also its default.
   - Their JSON does not use the envelope in [CLI output](03-cli-output.md) yet: doctor prints an object with a version, top a bare list, and store status an object with bytes and total. The first task of phase 1 moves every command to the envelope.
   - doctor lists any Submeter path that other users can read, or says the check is unavailable on Windows.
   - top reads working folders only when a rule matches on cwd.
-  - A bad settings file exits with code 2 and one line per problem. Not handled yet: a named file that is missing or not UTF-8, or a `--rules` file that does not validate. For a missing file, config show uses the defaults and top uses no rules without saying so, and config check stops with an uncaught error; the other cases stop the command with an uncaught error. A planned task makes each exit with code 2 (finding R111).
+  - A settings or rules file named with --file, --rules or as the argument of config check exits with code 2 and one `error: ` line per problem when it is missing, not UTF-8 (a UTF-16 file included), not valid TOML or does not validate (finding R111). A standard settings or rules file that is present goes through the same checks. One that is absent is read as no file and prints nothing. Settings validation lines are the ones load_settings writes, which give only the bound that was crossed, not the whole range.
 - **Builds toward:** Start of component 12, cli
-- **Provides:** `app` (`__init__`); `JsonFlag`, `FileOption`, `_load` (`_common`); `doctor`, `register` (`doctor`); `top`, `register` (`top`); `config_app`, `config_show`, `config_check`, `register` (`config`); `store_app`, `store_status`, `register` (`store`)
-- **Imports:** [`attribution.rules`](../src/submeter/attribution/rules.py), [`collector.sampler`](../src/submeter/collector/sampler.py), [`core.config`](../src/submeter/core/config.py), [`core.units`](../src/submeter/core/units.py), [`providers.base`](../src/submeter/providers/base.py), [`providers.psutil_provider`](../src/submeter/providers/psutil_provider.py), [`store.files`](../src/submeter/store/files.py), typer. Inside the package the command modules import `_common`.
+- **Provides:** `app` (`__init__`); `JsonFlag`, `FileOption`, `load_settings_file`, `load_rules_file` (`_common`); `doctor`, `register` (`doctor`); `top`, `register` (`top`); `config_app`, `config_show`, `config_check`, `register` (`config`); `store_app`, `store_status`, `register` (`store`)
+- **Imports:** [`attribution.rules`](../src/submeter/attribution/rules.py), [`collector.sampler`](../src/submeter/collector/sampler.py), [`core.config`](../src/submeter/core/config.py), [`core.units`](../src/submeter/core/units.py), [`providers.base`](../src/submeter/providers/base.py), [`providers.psutil_provider`](../src/submeter/providers/psutil_provider.py), [`store.files`](../src/submeter/store/files.py), pydantic, typer. Inside the package the command modules import `_common`.
 - **Imported by:** Nothing. It is the entry point behind the submeter command.
 
 ### Component test files
@@ -481,4 +488,17 @@ Two rules, checked from the source itself: a module may import only from its own
   - `programs` sits at layer 3 beside `cli`. The PROGRAMS set names its three programs, collector, server and launcher, and a package under `programs` that is not in it fails the test.
   - `alerts` and `report` are at layer 2 (decision B9 (a)); both may import only from lower layers.
   - Add a new package to the LAYER table when you create one, and a new program to PROGRAMS.
+- **Builds toward:** Tests
+
+### `tests/test_fixed_rules.py`
+
+356 lines · [open the file](../tests/test_fixed_rules.py)
+
+The three fixed rules, checked from the source itself: no call in `src/submeter` changes another process, nothing asks to elevate, nothing imports a network client; the runtime dependencies are pydantic, psutil and typer only; and no field of `Settings`, or of a model under it, turns on a forbidden action.
+
+- **Why it exists:** A broken fixed rule stops the build at once (docs/PLAN.md 6.11 item 5), on every push and without running Submeter.
+- **Worth knowing:**
+  - Each check is a function taking a root folder, a `pyproject.toml` or a model class, and each runs once on the package and once on a planted copy under `tmp_path`, which it must catch.
+  - `nice`, `ionice`, `cpu_affinity` and `rlimit` count only when called with an argument; `suspend`, `resume`, `kill`, `terminate` and `send_signal` count however they are called. The Win32 actions count as a bare name, an attribute or a string constant; `SetInformationJobObject` is allowed only in `providers/windows/job.py`.
+  - It finds names as written. A ctypes name computed at run time, or a dependency's own code, is not seen (K48); the run-time checks of P1-W1-T4 and P2-W5-T4 cover part of that.
 - **Builds toward:** Tests
