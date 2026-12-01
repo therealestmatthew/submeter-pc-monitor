@@ -218,5 +218,35 @@ def test_each_bounded_setting_just_outside_its_bound_is_refused(
     load_settings(overrides=_nested(setting, at))
 
 
+# The bounded settings held as floats: NaN reaches their range check, which must refuse it
+# with the range. A NaN for an integer setting (a count, a port or a size in bytes) is
+# refused before that, as not a whole number or not a size.
+INTEGER_SETTINGS = frozenset(
+    {
+        "sampling.uss_top_n",
+        "storage.disk_budget",
+        "storage.change_threshold.memory",
+        "storage.backups.keep",
+        "api.port",
+    }
+)
+FLOAT_BOUNDED_SETTINGS = [
+    pytest.param(setting, allowed, id=setting)
+    for setting, allowed, *_ in BOUNDED_SETTINGS
+    if setting not in INTEGER_SETTINGS
+]
+
+
+@pytest.mark.parametrize(("setting", "allowed"), FLOAT_BOUNDED_SETTINGS)
+def test_nan_for_a_bounded_setting_is_refused_with_the_range(setting: str, allowed: str) -> None:
+    with pytest.raises(ConfigError) as caught:
+        load_settings(overrides=_nested(setting, float("nan")))
+    problems = caught.value.problems
+    assert any(
+        problem.startswith(f"{setting}:") and f"allowed range, {allowed}" in problem
+        for problem in problems
+    ), problems
+
+
 def test_the_example_settings_file_still_loads() -> None:
     load_settings(EXAMPLE_SETTINGS)
