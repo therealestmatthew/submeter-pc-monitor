@@ -2,7 +2,12 @@
 
 This is the owner's procedure for step 1 of P0 (`docs/15-phases-and-decisions.md:11`, `:23`; `docs/PLAN.md` 3.4, P0-O1). It runs every command of step 1 in order and saves each one's output in its own file under `docs/review/ground-windows/step1/`. The files decide B4 (`cpu-time-check.txt`), give P0.5's figures (`platform-check.txt`, `top-norules.json`, `restricted-share.txt`) and P0.3's (`defender-asr.txt`), and are read by the gate reviewer for P0.2 to P0.5 (`docs/PLAN.md` 6.4).
 
-It takes about 45 minutes, of which about 2 minutes have the computer asleep (step 8). Nothing here needs administrator rights, changes a process or a setting, or sends anything anywhere except the final push to `origin`.
+It runs on two machines (`docs/PLAN.md` 3.1, Owner tasks; 6.2 step 4; `docs/STATUS.md` 7.10):
+
+- **The personal Windows 11 PC** runs steps 0 to 10, then step 12, at the P0-W1 integration commit, where the procedure has no summary step and step 12 is numbered 11. Its files are the evidence, pushed in step 12.
+- **The work PC** runs steps 0 to 11 at the commit the lead names. Step 11 shows one word per item on the screen; the owner tells the lead each word. The work PC makes no branch, commit or push, and nothing is copied off it.
+
+It takes about 45 minutes, of which about 2 minutes have the computer asleep (step 8). Nothing here needs administrator rights, changes a process or a setting, or sends anything anywhere except the final push to `origin` on the personal PC only.
 
 Rules for every step:
 
@@ -14,13 +19,22 @@ Rules for every step:
 
 ## 0. Set up
 
-Open PowerShell normally, go to your clone of the repository, and check out the P0-W1 integration commit that `docs/STATUS.md` names for P0-O1:
+Open PowerShell normally, go to your clone of the repository, and check out the commit for this machine: on the personal PC, the P0-W1 integration commit that `docs/STATUS.md` names for P0-O1; on the work PC, the commit the lead names for the work PC run.
+
+**A restart on the work PC.** When you start a new run on the work PC after an earlier attempt there, and that attempt's output is discarded (not when you continue a run after the window closed), first run the restore lines of the work-PC ending, after step 11. Run them from the repository root (after `cd <your clone>`), and before `git switch --detach` when the lead has named a new commit. They clear an earlier attempt's untracked files where the named commit tracks nothing under `step1/`, where the clean-up below does nothing, and git may refuse the switch while tracked `step1/` files are deleted locally.
 
 ```powershell
 cd <your clone>
 git fetch origin
-git switch --detach <the P0-W1 integration commit>
-git status --short              # must print nothing
+git switch --detach <the commit for this machine>
+git status --short              # must print nothing on the personal PC and on a first run on the work PC; on a work-PC restart (the clean-up below has run once) only paths under docs/review/ground-windows/step1/, as expected
+```
+
+**On the work PC only**, paste the next block once, at the start of a run, and never when you paste the setup block after it again to continue a run after the window closed. The personal PC skips it. The commit the lead names will usually already hold the personal PC's files in `step1/`, and removing them first means that a step skipped or broken off on the work PC shows `unavailable` (the file is missing) on step 11's screen, never the personal PC's word. It removes the files only where git tracks that folder at this commit, so at a commit that holds no file there, the P0-W1 integration commit included, it removes nothing. It only reads git: nothing is staged, committed or pushed, and nothing needs elevation. Afterwards `0-commit.txt` (step 1) lists those files as deleted. That is expected, and the summary takes only the commit from that file.
+
+```powershell
+# Work PC only: once, at the start of a run.
+if (git ls-files docs/review/ground-windows/step1) { Get-ChildItem docs\review\ground-windows\step1 -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force }
 ```
 
 Then paste this block. It makes the evidence folder, a folder in your temporary folder for three small helper files, and the function `Run`, which prints `$ <command>`, the command's output and `exit=<code>`, so that each step pipes it into its own file.
@@ -240,7 +254,7 @@ If the file holds `FAIL  the computer slept 60 s or more`, no sleep of 60 s was 
 
 ## 9. Whether the private folders hold (R100)
 
-`platform_check.py` made its folders under a temporary folder that it deletes when it ends, so this step makes them again the same way, with `FileMap.ensure()` under a new `SUBMETER_HOME` (`scripts/platform_check.py`, `check_places`), and lists their access control lists. Each folder Submeter makes should list only you, SYSTEM and Administrators (`docs/reference/windows-priorities.md:78`). The first `icacls` shows the temporary folder they sit in, for comparison.
+`platform_check.py` made its folders under a temporary folder that it deletes when it ends, so this step makes them again the same way, with `FileMap.ensure()` under a new `SUBMETER_HOME` (`scripts/platform_check.py`, `check_places`), and lists their access control lists. Each folder Submeter makes should list only you, SYSTEM and Administrators (`docs/reference/windows-priorities.md:78`), and `OWNER RIGHTS`, the account a folder made with mode `0o700` shows in place of you (Python 3.13's `os.mkdir`). The first `icacls` shows the temporary folder they sit in, for comparison.
 
 ```powershell
 @'
@@ -285,7 +299,47 @@ Run {
 } | Out-File -Encoding utf8 "$d\appdata-location.txt"
 ```
 
-## 11. Read, replace the names, check, commit and push
+## 11. Work PC only: the summary screen
+
+The personal PC skips this step and the work-PC ending after it, and goes from step 10 straight to step 12.
+
+On the work PC, run this in the same window, from the repository root. Run it as it is, not through `Run` and not into a file: the screen is the result.
+
+```powershell
+uv run python scripts/probes/owner_summary.py docs/review/ground-windows/step1
+```
+
+It reads only the files steps 1 to 10 wrote in that folder and writes nothing. It prints a header with the folder and the first 12 digits of the commit in `0-commit.txt` (check that it is the commit the lead named), then one line per item: the word, the item, the file it read and, for any word other than `pass`, `subtract`, `keep` or `ask`, the reason. It shows no name: your user, host and domain names and your home folder are replaced as step 12's name replacement replaces them. What the words mean:
+
+- `pass`: the item holds.
+- `fail`: it does not, and the reason says why. A failing check is a finding (rules for every step, above), not something to fix during this run.
+- `subtract`, `keep` or `ask`: the B4 decision of step 5 (interrupt and DPC time). None of the three is a failure.
+- `unavailable`: the step's file cannot say: it is missing or unreadable, the step did not finish, or its lines and its exit code do not agree. Run that step again, then this one. For the suspend check, the reason says to run step 8's last line again.
+
+Two `Defender` failures differ. A reason that names events naming python.exe stops the build (`prompts/02-orchestration-prompt.md` section 1, stop rule 5): tell the lead now. A reason that says the Defender log could not be read is told to the lead for the owner's ruling on how it is read (Q4; `docs/PLAN.md` 6.4, P0.3; CQ-14), and the build does not stop. An `integrity level` or `platform check` failure whose reason says the window is elevated means this run does not count: start again in a PowerShell started normally.
+
+The screen exits 0 when every item reads `pass` or a B4 word, and 1 otherwise; every line is printed either way.
+
+### The work-PC ending
+
+Stop here on the work PC. Tell the lead the word on each line of the screen. Do not run step 12: make no branch, no commit and no push, and copy no file, figure or text off this machine. The files under `step1/` stay on the work PC and are never added, committed, pushed or copied off. `git status --short` now lists only paths under `docs/review/ground-windows/step1/`: the personal PC's tracked files as modified or deleted, and any file the commit did not hold as untracked. Nothing is staged, and nothing is committed or pushed.
+
+Remove the temporary folders this run made, as step 12.5 does:
+
+```powershell
+Remove-Item -Recurse -Force $tools, $norules, $acl
+```
+
+A request to elevate, or a block by security software or policy, stops the build: tell the lead (`prompts/02-orchestration-prompt.md` section 1, stop rules 4 and 5).
+
+Optionally, as the last step, restore the clone, so that later work-PC runs (P0-O2 at G0, and the check runs of `docs/PLAN.md` 6.2 step 4) start from a clean status. These are the restore lines. They delete the work PC's step-1 output files, so run them only after you have given every word to the lead, or at the start of a restart, as step 0 says, when the earlier attempt's output is discarded. Run them from the repository root. Each one touches only the folder `docs/review/ground-windows/step1` in the working tree, and they stage, commit and push nothing. The first one runs only where git tracks that folder at this commit, as the clean-up of step 0 does.
+
+```powershell
+if (git ls-files docs/review/ground-windows/step1) { git restore -- docs/review/ground-windows/step1 }
+git clean -f -d -- docs/review/ground-windows/step1
+```
+
+## 12. Personal PC only: read, replace the names, check, commit and push
 
 1. Make the branch, then replace your user name, host name, domain name and home folder in every file with `<user>`, `<host>`, `<domain>` and `<home>`:
 
