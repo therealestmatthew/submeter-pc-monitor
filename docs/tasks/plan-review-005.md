@@ -568,3 +568,64 @@ The change: branch `plan/rust-transition`, the one file `docs/proposals/rust-col
 > - I checked those copies with `python3 -I` for the cited lines, the quotations, the headings, the grep for counts and the CR count.
 >
 > I changed no file in the repository, committed nothing, pushed nothing, and did not touch the lead's checkout.
+
+## Round 6
+
+- Reviewer agent id: ac227777f617d908d
+- Date: 2026-12-01
+- Branch tip read: `20b4bf54b491c667fd0768fef5f7d166da8a00c8`
+- Verdict: CHANGES
+- Reply (word for word):
+
+> CHANGES
+>
+> Line numbers below are at the branch tip 20b4bf5, in docs/proposals/rust-collector-transition.md.
+>
+> 1. Lines 225 and 447: the rule for the work PC's pytest word can never give "pass", so it contradicts gate criterion S2. Line 225 says "pass" only if pytest exits 0 "and every SKIPPED line gives the decision 9 (a) reason, otherwise 'fail'". Line 447 says "every skip gives that reason". On Windows, the owner check run's `7-pytest` (`uv run pytest -m "not owner_machine and not session and not hardware and not soak" -rsxX`, docs/PLAN.md, section 6.2 step 4) already prints SKIPPED lines with other reasons, and S2 accepts those reasons ("Each SKIPPED line's reason names another operating system, … or an owner ruling", docs/PLAN.md:2158). Two examples on origin/main:
+>    - `tests/test_files.py:167`: `@pytest.mark.skipif(sys.platform == "win32", reason="permission bits mean nothing on Windows")`
+>    - `tests/test_growth.py:62`: `pytest.skip("time.tzset exists only on POSIX")`, under `if sys.platform == "win32"`
+>    
+>    Both tests are in the main selection (`pyproject.toml:51` addopts). So under option (a), the work PC's word at gate RS would be "fail" every time, and the option the proposal offers the owner cannot work as written. The same wording comes from the lead's own direction (docs/STATUS.md 7.13, the entry of 10:09: "every skipped test gives the owner's ruling as its reason"), so that entry needs the same correction.
+>    - Fix, for example: "'pass' only if pytest exits 0 and every SKIPPED line gives a reason S2 accepts (`docs/PLAN.md:2158`), the Rust-dependent tests giving the decision 9 (a) reason". Or narrower: "no SKIPPED line about a missing Rust toolchain gives any reason but decision 9 (a)".
+>    - Line 506 (item 16) only says the owner reads the reasons, so it needs no change unless the rule there is restated.
+>
+> Checklist (round 6, the change 25632f5..20b4bf5 only):
+>
+> 1. Round 5's defect 1, holds.
+>    - Line 17 now reads "round 6, revised 2026-12-01 after plan review 005 round 5", which is true for this commit.
+>    - I searched the whole file for round, revised, "plan review 005" and 2026-1. No other line states a stale round or revision. Lines 407 and 460 use "round" in a general sense.
+> 2. Round 5's defect 2: the count is gone, but the new rule is defective (defect 1).
+>    - The skip count is removed in all three places: line 225 (5.4, the owner check run), line 447 (decision 9 (a)) and line 506 (item 16). Each now says the word stays one word and that no figure or text from the work PC enters the repository.
+>    - Line 225 has the lead list the Rust-dependent tests in docs/STATUS.md section 12, from the repository, CI and the personal PC. Section 12 exists: "Skips new since the previous gate".
+>    - This agrees with plan 3.1 (docs/PLAN.md:230: one word per saved check; "no file, figure or copied text from it enters the repository") and with docs/STATUS.md 7.10. Item 16 declares the extra reading of SKIPPED reasons as a difference from the plan.
+>    - It does not agree with S2 (docs/PLAN.md:2158), because of defect 1.
+>    - Grep for "count": every hit is unrelated. Lines 62, 131, 158, 173, 198, 200, 319, 460, 462, 478 and 482 are about the budget, stop rule 9 and the estimates. Line 233 and line 244 are the probe's process count, pushed from the personal PC (the machine of record) on owner/RS-O1, not from the work PC.
+>    - Grep for "skip": lines 178, 218, 219, 221, 225, 330, 447 and 506. None reintroduces a count or a figure from the work PC. Line 330 is RS.2's "0 skips" on CI.
+> 3. The three points of advice as taken, holds.
+>    - Line 218: an environment variable the owner sets only on the work PC under (a) is the signal; its name is left to RS-W0-T1's card; without it, a missing `cargo` fails the test. This agrees with line 219.
+>    - Line 97 and the V10 row at line 146: a scheduled task "has a program, arguments and a working folder"; whether its action can carry an environment variable is marked "to verify"; how `daemon install` delivers the path is left to RS-W5-T2's card. RS-W5-T2's row (line 289) owns `cli/daemon.py` and names "passing the `submeter` path (V10)".
+>    - Line 178: in case A the skip rests on a ruling the replanning asks for, not on decision 9 (a), "which is an option of phase RS". That is true: decision 9 at line 440 is about RS-W0-T1, RS-O1 and the work PC in phase RS.
+>    - Nothing false found in these.
+> 4. Nothing else touched, holds.
+>    - `git diff 25632f5 20b4bf5` has seven hunks: line 17, line 97 (2.3), the V10 row (4), line 178 (5.2), lines 218 and 225 (5.4 prose), line 447 (decision 9 (a)) and line 506 (item 16).
+>    - No task table row, no row of the ownership and order table, and no figure of the worked case changed (8 insertions, 8 deletions).
+>    - The citations resolve:
+>      - decision 9 option (a): line 447;
+>      - section 9 items 10, 11 and 16: lines 497, 501 and 506;
+>      - decision 8: line 434;
+>      - 5.4, "Running Rust from Python tests": line 215;
+>      - RS-W0-T1: line 233;
+>      - RS-W5-T2: line 289;
+>      - `docs/PLAN.md:230`: Owner tasks;
+>      - `docs/PLAN.md:2158`: the S2 row;
+>      - docs/STATUS.md section 12.
+>    - Decisions 1 to 16 (lines 425 to 458) and items 1 to 16 (lines 488 to 506) are all present.
+> 5. Holds. `git diff --name-only origin/main...origin/plan/rust-transition` lists only `docs/proposals/rust-collector-transition.md`, and the file at the tip has 0 CR bytes in 68216.
+>
+> Advice (not defects):
+>
+> - With the environment-variable design at line 218, a missing `cargo` already fails the test unless the work PC's variable is set. That leaves only one way for Rust tests to skip, so the exit code alone tells pass from fail. You could drop the extra reading of SKIPPED reasons and keep plan 3.1's word exactly ("read from its `exit=` line"). That would fix defect 1 and remove the addition item 16 declares.
+> - The V10 row (line 146) still says `daemon start` and `install` "pass it the absolute path … in an environment variable" before it marks that "to verify" for the scheduled task. It would be clearer to say "`daemon start` passes it …; for `install`, see RS-W5-T2's card".
+> - Case B (line 201) says "the same three as in case A", while case A's first point now speaks of "case A" and the replanning's ruling. You could say once that in case B, too, the skip ruling is the replanning's, not decision 9 (a).
+>
+> What I ran: `git fetch origin`; `git diff`, `git log` and `git show` over 25632f5..20b4bf5 and origin/main...origin/plan/rust-transition; `git show` of origin/main:docs/STATUS.md, docs/PLAN.md, docs/tasks/plan-review-005.md, tests/test_files.py, tests/test_growth.py and pyproject.toml; `git grep` for skips under tests on origin/main; grep and sed over copies of those files in the scratchpad (/tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/e30c85d1-93b4-43e1-8c9b-a29f17355ddf/scratchpad/); and a Python byte count for CR. Two commands were blocked by a hook ("a checker only reads CI runs"), and I re-ran their read-only parts another way. My worktree (/code/submeter-pc-monitor/submeter-pc-monitor-extract/.claude/worktrees/agent-ac227777f617d908d) is clean. I changed no repository file, committed nothing, pushed nothing and did not touch the lead's checkout.
