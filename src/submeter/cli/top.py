@@ -10,12 +10,11 @@ from typing import Annotated
 
 import typer
 
-from submeter.attribution.rules import Attributor, RuleSet, aggregate
-from submeter.cli._common import JsonFlag
+from submeter.attribution.rules import Attributor, aggregate
+from submeter.cli._common import JsonFlag, load_rules_file
 from submeter.collector.sampler import Sampler
 from submeter.core.units import format_size
 from submeter.providers.psutil_provider import PsutilProvider
-from submeter.store.files import FileMap
 
 
 def top(
@@ -24,9 +23,7 @@ def top(
     as_json: JsonFlag = False,
 ) -> None:
     """Watch the machine for a moment and total it by workload."""
-    files = FileMap.discover()
-    rules_path = rules if rules is not None else files.rules_file
-    rule_set = RuleSet.load(rules_path) if rules_path.exists() else RuleSet()
+    rule_set = load_rules_file(rules)
     provider, sampler = PsutilProvider(read_cwd=rule_set.needs_cwd), Sampler()
     sampler.ingest(provider.snapshot())
     time.sleep(seconds)

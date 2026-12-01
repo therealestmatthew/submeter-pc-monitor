@@ -7,8 +7,7 @@ from typing import Annotated
 
 import typer
 
-from submeter.cli._common import FileOption, _load
-from submeter.core.config import ConfigError, load_settings
+from submeter.cli._common import FileOption, load_settings_file
 
 config_app = typer.Typer(no_args_is_help=True, help="Show and check settings.")
 
@@ -21,19 +20,14 @@ def config_show(
     ] = False,
 ) -> None:
     """Print every setting with the layer it came from."""
-    for key, value, source in _load(file).effective():
+    for key, value, source in load_settings_file(file).effective():
         typer.echo(f"{key:<44}{value:<26}{source}")
 
 
 @config_app.command("check")
 def config_check(file: Path) -> None:
     """Validate a settings file without applying it."""
-    try:
-        loaded = load_settings(file)
-    except ConfigError as error:
-        for problem in error.problems:
-            typer.echo(f"error: {problem}", err=True)
-        raise typer.Exit(2) from error
+    loaded = load_settings_file(file, with_env=False)
     typer.echo(f"ok: {len(loaded.effective())} settings, {len(loaded.sources)} set in the file")
 
 
