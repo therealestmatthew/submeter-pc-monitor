@@ -92,3 +92,86 @@ The change: branch `plan/p0-w3-t4-advice`, the one file `docs/tasks/P0-W3-T4.md`
 > - The CR count with `tr`.
 >
 > A hook blocked my first two combined commands, so I ran them as separate commands. I changed no file in the repository, and committed and pushed nothing.
+
+## Round 2
+
+- Reviewer agent id: ae751b45d3ae4e81c
+- Date: 2026-12-01
+- Branch tip read: `7f1a50e63629f9d16b91315169f3bed1b90a5339`
+- Verdict: CHANGES
+- Reply (word for word):
+
+> CHANGES
+>
+> 1. **`docs/tasks/P0-W3-T4.md:113` against `:107`: the card gives the restore lines two conditions that conflict.**
+>    - `:107` (advice A and E) says step 0's work-PC text tells the owner to run the ending's restore lines "before any restart on the work PC (a new run after an earlier attempt there)".
+>    - `:113` still requires the ending to say "plainly … that they are run only after the owner has given every word to the lead".
+>    - **Evidence that the case happens.** The procedure on origin/main restarts a run before step 11 ever shows a word. Line 66: "`High Mandatory Level` means the window is elevated: close it, open PowerShell normally and start again". An attempt can also simply break off.
+>    - **What goes wrong.** In those cases the owner has no words to give. If they follow the ending's condition, they skip the restore. That brings back the two problems A and E were meant to fix:
+>      - At a commit that tracks nothing under `step1/`, the earlier attempt's untracked files stay. A step skipped on the new run then shows that attempt's word under the new run's header.
+>      - At a new commit, `git switch --detach` may be refused.
+>    - **Fix.** In `:113`, after "run only after the owner has given every word to the lead", add: "or at the start of a restart, as step 0 says, when the earlier attempt's output is discarded".
+>
+> **Checklist**
+>
+> 1. **Round 1's defect is answered: holds.**
+>    - `:156` now allows "step 0's checkout line and its `git status --short` line". Those are procedure lines 22 and 23, the two command lines Work 3 changes in step 0 (`:107`).
+>    - Everything else Work 3 changes in step 0 is either prose (lines 17 and 26, the restart note) or added lines. Added lines never match `^-[^-]`.
+>    - The list of allowed removals is closed. Every other step-0 setup line (28–55) is therefore still forbidden, and "no line of a command block of steps 1 to 10" still stands.
+>
+> 2. **Advice A to E as taken.**
+>    - **(A, E): correct in substance, but see defect 1.**
+>      - The order the note gives works: restore, then `cd`/fetch/switch, then status, then the guarded clean-up, then setup.
+>      - `git restore` brings back tracked `step1/` files that were deleted or modified locally, so `git switch` is no longer refused. `git clean -f -d` removes untracked earlier output, which covers both A and the case where the new commit tracks files the old one did not.
+>      - After a restore, step 0's `git status --short` prints nothing. That still fits the carve-out at `:107` ("lists only paths under `step1/`").
+>    - **(B): correct.**
+>      - `if (git ls-files docs/review/ground-windows/step1) { git restore -- … }` behaves as the card says. Empty native output is `$null`, which is false. `ls-files` reads the index, so files deleted on disk are still listed.
+>      - `git ls-tree -r --name-only e17cd5b -- docs/review/ground-windows/step1` printed nothing (0 lines). At `e17cd5b` the restore is therefore skipped and prints no "did not match" error.
+>      - `git restore` without `--staged` only writes the working tree.
+>    - **(C): correct.**
+>      - The test (`:140`) requires one line inside a fenced PowerShell block that starts (after indentation) with `if (git ls-files docs/review/ground-windows/step1) {` and holds `Remove-Item` and the path. It also requires the restore line to carry the same guard inside a fenced block.
+>      - Acceptance 9 (`:157`) uses `^ *if \(git ls-files …\) \{.*Remove-Item` and puts the fence lines `^```` beside the `## 0.`/`## 1.` headings. Step 0's blocks start at column 0, so the fence lines are found.
+>      - A prose sentence cannot satisfy either check. The card's own example line passes both.
+>    - **(D): correct.** At 700–770 lines against L's 600, the overrun is 100–170 (`:13`).
+>
+> 3. **Fixed and standing rules: hold.**
+>    - On the work PC nothing stages, commits or pushes:
+>      - `ls-files` only reads.
+>      - `restore` without `--staged` writes only the working tree.
+>      - `clean` touches only untracked files and leaves ignored ones (no `-x`).
+>    - Nothing needs elevation, and no process is changed.
+>    - Every pathspec is `docs/review/ground-windows/step1` or its backslash form. That path does not match the sibling `step1-procedure.md`, as round 1 tested.
+>    - **The personal PC.**
+>      - It runs the procedure as it is at `e17cd5b`. On origin/main, that procedure's only git write lines are at 293, 304, 314 and 315, all in the commit step, and it has no `restore`, `clean` or restart note.
+>      - In the new procedure, the restore lines sit between `## 11.` and `## 12.`, and the personal PC goes from step 10 to step 12.
+>      - The restart note is worded as "Step 0's work-PC text … before any restart on the work PC" (`:107`), so it cannot be read as applying to the personal PC.
+>      - Even if misapplied, it runs before step 0 of a new run, so it deletes only an abandoned attempt's output.
+>
+> 4. **Nothing else became false: holds, apart from defect 1.**
+>    - Owns, Provides, Uses and Reads are unchanged.
+>    - There are still 16 tests: 16 on CI-W, and 15 run plus 1 skipped on CI-L (`:143`, `:149`). The "Fails at B" column of `:140` still holds.
+>    - Acceptance 1–10 are each a command with expected output that passes on a correct build and fails on a wrong one. Acceptance 8 and 9 were checked above.
+>    - The Rules at `:166` and `:168` cover the restore.
+>    - CQ-18 (`:181`) agrees with the Size row: about 700 to 770, and up to about 900 pass.
+>
+> 5. **Files and line endings: hold.**
+>    - `git diff --name-only origin/main...origin/plan/p0-w3-t4-advice` → `docs/tasks/P0-W3-T4.md` only (numstat 12/12).
+>    - `git diff --stat 9bd5d4c origin/main --` the card and the procedure printed nothing, so the merge is clean.
+>    - The CR count in the card at the tip is 0.
+>
+> **Advice (not defects)**
+>
+> - **Step 0's prose wording.** If step 0's restart note names `git restore` or `git clean` in prose, `test_the_work_pc_path_commits_nothing` and Acceptance 9 fail, because they take every line containing those words as a command line. `:107` already says step 0 "does not repeat them". Saying outright that step 0 calls them "the restore lines" without the words `git restore`/`git clean` would spare the builder a red test.
+> - **A note that is never checked.** No test or acceptance item checks that the restart note exists. Only the review of the build would see it missing.
+> - **Continuing a run.** The note could add "not when continuing a run after the window closed", as the clean-up text does at `:108`. Misread, it only deletes files, which then show `unavailable`; it never produces a wrong word.
+> - **`git status` comment.** Since the restore now comes before every restart, the comment could simply say "must print nothing" for every run.
+> - **Running from the repository root.** The restore lines use relative paths, so they must run after `cd <your clone>`. Procedure line 10 says this for every block.
+> - **STATUS figures for the lead's merge commit.** At merge, `docs/STATUS.md:437` (PD-005) needs its "50 to 150 lines over L" changed to 100 to 170 (D), on top of the lines round 1 listed (`:49`, `:236`, `:437`, `:443`).
+>
+> **What I ran:**
+> - `git fetch origin`, then `rev-parse`, `log`, `diff` (`--name-only`, `--numstat`, `--stat`, `--word-diff`) over `origin/main...origin/plan/p0-w3-t4-advice` and `8bae25b..7f1a50e`.
+> - `git show` of the card at the tip, of `plan-review-006.md`, of the procedure on origin/main (read with grep and sed) and of `docs/STATUS.md` (grep).
+> - `git ls-tree` at `e17cd5b` and origin/main.
+> - The CR count with `tr`.
+>
+> A hook blocked one combined command, so I ran its parts separately. I changed no file, and committed and pushed nothing.
