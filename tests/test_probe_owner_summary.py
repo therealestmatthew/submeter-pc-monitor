@@ -505,7 +505,8 @@ def test_private_folders(summary: ModuleType) -> None:
     # Someone else on the last folder, after the blank lines of the folders before it.
     other = icacls_file(acl_lines(extra={"state\\logs": "ACMECORP\\someone"}))
     word, why = summary.private_folders(text(other), users)
-    assert word == "fail" and "1 entries" in why and "someone" not in why.lower()
+    # The card's fixed reason says "someone other than you", so the check is on the principal.
+    assert word == "fail" and "1 entries" in why and "acmecorp\\someone" not in why.lower()
     users_first = icacls_file(acl_lines(first={"data": "BUILTIN\\Users"}))
     word, why = summary.private_folders(text(users_first), users)
     assert word == "fail" and "1 entries" in why and "users" not in why.lower()
@@ -582,7 +583,7 @@ def test_the_screen_never_shows_a_name(
     assert "<home>" in out or "<user>" in out
     assert not any(name in out.lower() for name in ("zelda", "bluefin", "acmecorp"))
     assert rows["private folders"][0] == "fail"
-    assert "someone" not in reason(rows, "private folders").lower()
+    assert "\\someone" not in reason(rows, "private folders").lower()  # no principal
     assert code == 1
 
 
