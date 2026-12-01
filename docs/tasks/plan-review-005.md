@@ -629,3 +629,80 @@ The change: branch `plan/rust-transition`, the one file `docs/proposals/rust-col
 > - Case B (line 201) says "the same three as in case A", while case A's first point now speaks of "case A" and the replanning's ruling. You could say once that in case B, too, the skip ruling is the replanning's, not decision 9 (a).
 >
 > What I ran: `git fetch origin`; `git diff`, `git log` and `git show` over 25632f5..20b4bf5 and origin/main...origin/plan/rust-transition; `git show` of origin/main:docs/STATUS.md, docs/PLAN.md, docs/tasks/plan-review-005.md, tests/test_files.py, tests/test_growth.py and pyproject.toml; `git grep` for skips under tests on origin/main; grep and sed over copies of those files in the scratchpad (/tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/e30c85d1-93b4-43e1-8c9b-a29f17355ddf/scratchpad/); and a Python byte count for CR. Two commands were blocked by a hook ("a checker only reads CI runs"), and I re-ran their read-only parts another way. My worktree (/code/submeter-pc-monitor/submeter-pc-monitor-extract/.claude/worktrees/agent-ac227777f617d908d) is clean. I changed no repository file, committed nothing, pushed nothing and did not touch the lead's checkout.
+
+## Round 7
+
+- Reviewer agent id: a3fcdd3c8db4a65b8
+- Date: 2026-12-01
+- Branch tip read: `e6f772d1ee7ad9c88d31833a5e1b8208fd5f35e4`
+- Verdict: CHANGES
+- Reply (word for word):
+
+> CHANGES
+>
+> The pytest rule from round 6 is now correct in all four places. One new defect: the advice taken from round 6, which was my own advice, put a false statement about `daemon start` into the document.
+>
+> Defects (line numbers at e6f772d, docs/proposals/rust-collector-transition.md):
+>
+> 1. Lines 97 and 146 (the V10 row) say as settled fact that "`daemon start` passes it that way", meaning the `submeter` path in an environment variable. Only the `daemon install` case is marked "to verify". That is true on Linux only.
+>    - On Windows the plan has `daemon start` run the scheduled tasks. `docs/PLAN.md:1084` (P3-W5-T3 Work, the same at origin/main and at the branch tip): "`start` runs the tasks on Windows and, on Linux, starts both entry points detached (B17)".
+>    - A scheduled task does not inherit the caller's environment. `docs/PLAN.md:2311`: "a scheduled task runs with the user's own environment, not the shell's".
+>    - So a variable that `daemon start` sets would not reach a collector that Task Scheduler starts. `config reload` "starts as `daemon start` does" (`docs/PLAN.md:1084`, I36), so it inherits the same question.
+>    - On Windows, start and install face the same open question about how the path is delivered. The text says it is open only for install.
+>    - Correction: say that on Linux `daemon start` starts the collector itself and passes the path in the variable (B17). On Windows, `daemon start` runs the scheduled task, or whatever B3 chooses, so for `start`, `install` and `config reload` the delivery is to verify and is settled in RS-W5-T2's card. Line 500 ("the hand-over of the `submeter` path from `daemon start` and `install`") and RS-W5-T2's row (line 289) already cover both commands, so they need no change.
+>    - Round 6's advice (`docs/tasks/plan-review-005.md:628`) is the source of this wording. That advice was wrong, not the writer.
+>
+> Checklist:
+>
+> 1. Round 6's defect, the pytest rule under decision 9 (a): holds.
+>    - All four places now say the same thing:
+>      - 5.4 "Running Rust from Python tests" (lines 217-221): the skip is allowed only where the owner has set the variable, and a missing `cargo` without it fails.
+>      - The work PC check-run paragraph (line 225): the word is read from the `exit=` line "exactly as plan 3.1 has it, with no extra reading", and the exit code alone tells pass from fail.
+>      - Decision 9 (a) (line 447): the skip is "switched on by the environment variable the owner sets on the work PC", and the word is unchanged from plan 3.1.
+>      - Section 9, item 16 (line 506): the same.
+>    - Plan 3.1 (`docs/PLAN.md:230`, "read from its `exit=` line"): consistent.
+>    - Gate S2 (`docs/PLAN.md:2158`): consistent. The skip reason names an owner ruling recorded in docs/STATUS.md, which S2 accepts once it is recorded (line 221). The lead lists the new skips in STATUS section 12 from the repository, CI and the personal PC. S2 is read from personal-PC and CI files; the work PC reports by word only.
+>    - STATUS 7.10 and plan 3.1 (nothing from the work PC enters the repository): consistent. No figure or text from the work PC is used.
+>    - The four scenarios:
+>      - (i) Variable set, `cargo` missing, on the work PC: the tests skip with the ruling's reason, pytest exits 0, and the word is "pass". This is the intended case and it is right. Covered by lines 218 and 225.
+>      - (ii) Variable set, `cargo` present: the document does not say whether the test runs or skips. Line 225 makes the variable a necessary condition for a skip; line 218 implies the skip is for a missing `cargo`. Either way the word stays correct: a test that runs reports through the exit code, and a skip is what the ruling allows. This is a detail for RS-W0-T1's card ("its name and details are left to RS-W0-T1's card", line 218). Not a defect.
+>      - (iii) Variable not set, `cargo` missing: the tests fail, pytest exits non-zero, and the word is "fail". Covered by lines 218 and 219. On the work PC under (a) this would be a false "fail" if the owner forgot the variable. That errs on the safe side and never gives a false pass. Not a defect (see advice).
+>      - (iv) Variable set by mistake on a machine other than the work PC:
+>        - On CI, the `cargo --version` step fails the job before pytest runs (line 220), so the mistake is caught.
+>        - On the personal PC, a toolchain that has gone missing would skip instead of fail and pytest would exit 0. Line 219's "cannot be read as a pass" holds only on its premise that the variable is set "only on the work PC" (line 218).
+>        - The personal PC's `7-pytest.txt` is committed, and the gate reviewer reads every SKIPPED line under S2. A reason that names the work PC would show there. RS-O1 and RS-O2 also need `cargo` on the personal PC.
+>        - The document leaves this to RS-W0-T1's card. It is a guard for the card, not a defect in a proposal (see advice).
+>    - The rule can no longer give a false "pass" on the work PC, because the work PC's run is not where the Rust result is proven under (a).
+>
+> 2. The advice taken states nothing false: does not hold, as defect 1 above.
+>    - The `daemon install` half holds. Lines 97 and 146 say a scheduled task "may not carry one (to verify)" and leave the delivery to RS-W5-T2's card, which owns `cli/daemon.py` and "passing the `submeter` path (V10)" (line 289).
+>    - The `daemon start` half is false on Windows: `docs/PLAN.md:1084`, `:2311`.
+>    - Case B (line 201): holds. "A skip there would rest on a ruling the replanning asks for, not on decision 9 (a)" matches case A's line 178 and is true, because decision 9 is an option of phase RS (5.4).
+>
+> 3. Status line: holds.
+>    - Line 17 reads "round 7, revised 2026-12-01 after plan review 005 round 6". This matches STATUS 7.13's 10:13 entry ("A seventh round checks that one rule").
+>    - Grepping the document for "round [0-9]" and "revised" finds only line 17. No stale round remains.
+>
+> 4. Nothing else touched: holds.
+>    - The diff has 7 hunks, at lines 17, 97, 146 (the V10 row of the section 4 table, not a task row), 201, 225, 447 and 506.
+>    - No line of the RS task table (lines 233-290), the ownership and order table (around line 304) or the worked case's figures is changed.
+>    - Line counts are 506 at 20b4bf5 and 506 at e6f772d (7 insertions, 7 deletions).
+>    - Citations resolve:
+>      - Decisions 1 to 16 are at lines 425-458; decision 9 is at line 440 and decision 8 at line 434.
+>      - Section 9 items 1 to 16 are at lines 488-506; items 10 and 16 resolve.
+>      - "5.4" is the heading at line 203, and "Running Rust from Python tests" sits inside it at line 215.
+>      - `docs/PLAN.md:230` and `:2158` are plan 3.1 Owner tasks and gate S2, at both origin/main and the tip.
+>    - Withdrawn rules: a case-insensitive grep for SKIPPED, "every skip" and "count of skipped" finds only line 178 ("those tests are skipped there under an owner ruling", case A, which is not a withdrawn rule). No upper-case "SKIPPED", no "every skip" and no "count of skipped" remain.
+>
+> 5. Files and line endings: holds.
+>    - `git diff --name-only origin/main...origin/plan/rust-transition` lists only docs/proposals/rust-collector-transition.md.
+>    - `od -c` finds 0 carriage returns in the tip's file.
+>    - `git diff --check 20b4bf5 e6f772d` exits 0.
+>
+> Advice (not defects):
+> - Scenario (iii): the procedure for the work PC check run at gate RS under (a) could tell the owner to set the variable before the run. It could also tell the lead that a "fail" there with the variable unset is a setup problem, so the build is not stopped for the wrong reason. This belongs on the RS-W0-T1 or owner card.
+> - Scenario (iv): RS-W0-T1's card could close the personal-PC gap. Two ways: make the skip require both the variable and a missing `cargo`, and have the personal PC's check run fail on any skip giving the decision 9 (a) reason; or have the gate reviewer refuse that reason in personal-PC or CI evidence. Line 219's sentence would then hold without its premise.
+>
+> What I ran (read-only, in my own worktree): `git fetch origin`; `git rev-parse origin/plan/rust-transition` (e6f772d1ee7ad9c88d31833a5e1b8208fd5f35e4); `git log` and `git diff --stat` over 20b4bf5..e6f772d; `git diff 20b4bf5 e6f772d`; `git diff --name-only origin/main...origin/plan/rust-transition`; `git diff --check`; `git show` of the proposal at both commits with grep, sed, wc and od; `git show` of docs/PLAN.md (lines 226-234, 1084, 2002, 2154-2162, 2311) at origin/main and at the tip; `git show origin/main:docs/STATUS.md` (sections 7.10, 7.13 and 12); `git show origin/main:docs/tasks/plan-review-005.md` (the advice of rounds 5 and 6). Three compound commands were refused by a hook and re-run in simpler form. I changed no file, committed nothing and pushed nothing.
+>
+> File reviewed: docs/proposals/rust-collector-transition.md on origin/plan/rust-transition at e6f772d. The lead's checkout, /code/submeter-pc-monitor/submeter-pc-monitor-extract, was not touched.
