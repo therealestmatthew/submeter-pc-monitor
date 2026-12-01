@@ -706,3 +706,61 @@ The change: branch `plan/rust-transition`, the one file `docs/proposals/rust-col
 > What I ran (read-only, in my own worktree): `git fetch origin`; `git rev-parse origin/plan/rust-transition` (e6f772d1ee7ad9c88d31833a5e1b8208fd5f35e4); `git log` and `git diff --stat` over 20b4bf5..e6f772d; `git diff 20b4bf5 e6f772d`; `git diff --name-only origin/main...origin/plan/rust-transition`; `git diff --check`; `git show` of the proposal at both commits with grep, sed, wc and od; `git show` of docs/PLAN.md (lines 226-234, 1084, 2002, 2154-2162, 2311) at origin/main and at the tip; `git show origin/main:docs/STATUS.md` (sections 7.10, 7.13 and 12); `git show origin/main:docs/tasks/plan-review-005.md` (the advice of rounds 5 and 6). Three compound commands were refused by a hook and re-run in simpler form. I changed no file, committed nothing and pushed nothing.
 >
 > File reviewed: docs/proposals/rust-collector-transition.md on origin/plan/rust-transition at e6f772d. The lead's checkout, /code/submeter-pc-monitor/submeter-pc-monitor-extract, was not touched.
+
+## Round 8
+
+- Reviewer agent id: a692537acd918421c
+- Date: 2026-12-01
+- Branch tip read: `9c23711e69a4345b8983bc21ab6594b2e98db3ea`
+- Verdict: PASS
+- Reply (word for word):
+
+> PASS
+>
+> Defects: none.
+>
+> Checklist (a narrow round, only the change e6f772d..9c23711):
+>
+> 1. **Round 7's defect is corrected in both lines, and the new text is true. Holds.**
+>    - **Lines changed:** line 97 (the "In" list of section 2.3) and line 146 (the V10 row of section 4).
+>    - **What the lines now say:**
+>      - On Linux, `daemon start` starts the collector itself and passes the path in an environment variable (B17). Line 97 says "can pass"; line 146 says "passes".
+>      - On Windows, a scheduled task starts the collector for `daemon start`, `daemon install` and `config reload` alike, "or whatever B3 chooses".
+>      - A scheduled task does not take the caller's environment.
+>      - So how the path reaches the collector on Windows is to verify, and is settled in RS-W5-T2's card.
+>      - Neither line still says as fact that `daemon start` passes the path in an environment variable on every system.
+>    - **Citation `docs/PLAN.md:1084`** (`git show origin/main:docs/PLAN.md`) is the P3-W5-T3 Work line. It reads "`start` runs the tasks on Windows and, on Linux, starts both entry points detached (B17)" and "`config reload` stops through the stop files and starts as `daemon start` does (I36)". The same line has "`install`: one per-user logon task per program … or the HKCU Run key if B3 says so".
+>    - **Citation `docs/PLAN.md:2311`** is the 6.9 Procedure. It reads "a scheduled task runs with the user's own environment, not the shell's, so it would not use the soak's `SUBMETER_HOME`". "Does not take the caller's environment" is a faithful paraphrase.
+>    - **The plan items are what the lines take them to be:**
+>      - B17 (`PLAN.md:1990`, `:3555`): "`daemon start` on Linux in version 1 … starts both entry points as detached processes".
+>      - B3 (`:1976`, `:3541`): "A scheduled task or the `HKCU\...\Run` key for `daemon install`".
+>      - I36 (`:2858`, `:3579`): "`config reload` … starts them as `daemon start` does, which on Windows runs the scheduled task".
+>    - **They agree with the rest of the proposal:**
+>      - Lines 97 and 146 say the same thing.
+>      - Section 9 item 10 (line 500) says only "the hand-over of the `submeter` path from `daemon start` and `install` (decision 8)", with no mechanism, so it does not conflict.
+>      - RS-W5-T2's row (line 289) has "`daemon install` and `start` passing the `submeter` path (V10)" and owns `src/submeter/cli/daemon.py`, so it fits "settled in RS-W5-T2's card".
+>      - Decision 8 (lines 434-439) names no mechanism.
+>
+> 2. **The status line is current. Holds.**
+>    - Line 17 reads "round 8, revised 2026-12-01 after plan review 005 round 7". This matches this commit, and `docs/tasks/plan-review-005.md` on origin/main has round 7 as its last round (line 633).
+>    - I searched for "round N", "revised" and "revision". The only other mentions of round numbers are "plan review 005 round 7" in the same line. No other line gives a stale round or revision.
+>
+> 3. **The diff touches nothing else. Holds.**
+>    - `git diff --stat e6f772d 9c23711`: 1 file, 3 insertions, 3 deletions. The hunks are at lines 17, 97 and 146.
+>    - `git log e6f772d..9c23711`: one commit, 9c23711 "Revise the Rust proposal after plan review 005 round 7".
+>    - `git diff --name-only origin/main...origin/plan/rust-transition` lists only `docs/proposals/rust-collector-transition.md`.
+>    - `od -c` on the file at the tip, counting `\r`, gives 0, so there are no CR line endings.
+>
+> Advice (not defects; no change is needed for this round to pass):
+> - In line 146, "passes the path in an environment variable (B17)" could be read as saying B17 picks the environment variable. B17 only says `daemon start` on Linux starts the programs detached; the environment variable is the proposal's own choice. Line 97's "can pass" leaves this less open to that reading. Whether to change it is for the writer.
+> - The Linux sentences name only `daemon start`. `config reload` "starts as `daemon start` does" (I36), and B17 says `install` is unavailable on Linux, so nothing is missing. On Windows the RS-W5-T2 card may need to say how `config reload`, which lives in `cli/config.py` (a file RS-W5-T2 does not own), gets the path. That can be left to the card.
+>
+> What I ran, all in my own worktree, read-only:
+> - `git fetch origin` and `git rev-parse origin/plan/rust-transition` (gives 9c23711e69a4345b8983bc21ab6594b2e98db3ea)
+> - `git diff`, `--stat` and `git log` over e6f772d..9c23711
+> - `git diff --name-only` and `--stat` over origin/main...origin/plan/rust-transition
+> - `git show` of the proposal at 9c23711 (with grep, sed and od), of `docs/PLAN.md` on origin/main (lines 1078-1092 and 2305-2315, plus a grep for B17, B3 and I36), and of `docs/tasks/plan-review-005.md` on origin/main
+>
+> A hook blocked two compound commands, one with a redirect to the scratchpad and one with `git diff --check`. I re-ran their read-only parts as separate commands. I changed, committed and pushed nothing, and I did not touch the lead's checkout.
+>
+> File reviewed: `docs/proposals/rust-collector-transition.md` at origin/plan/rust-transition 9c23711.
