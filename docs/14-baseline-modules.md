@@ -77,7 +77,7 @@ The table gives the same links module by module. "Nothing yet" means the caller 
 
 ## How to check them
 
-- Run the checks in `AGENTS.md`: `uv sync`, then `uv run ruff check`, `uv run ruff format --check`, `uv run mypy src tests`, the same mypy run with `--platform win32` and with `--platform linux`, and `uv run pytest`. The count grows with every task, so compare with the CI run of the commit you are on. At the end of wave P0-W5 (commit `3452c15`) pytest collects 271 tests on Linux: 268 pass, 3 are skipped and none is an expected failure. The Windows job of the same CI run passed in every step, but the log GitHub serves for it holds no test output, so its count was not read at that commit; one merge earlier (`fd8cf91`) Windows and Linux each show 264 passed and 3 skipped, and the four tests added since passed on Windows in their branch's run. The skips differ: on Linux the three Windows-only tests (the Job Object probe, the summary screen's folder-list test and the CreateTime read); on Windows the two POSIX-only tests in tests/test_files.py and tests/test_growth.py and the Linux-only wall-clock test in tests/test_attribution.py.
+- Run the checks in `AGENTS.md`: `uv sync`, then `uv run ruff check`, `uv run ruff format --check`, `uv run mypy src tests`, the same mypy run with `--platform win32` and with `--platform linux`, and `uv run pytest`. The count grows with every task, so compare with the CI run of the commit you are on. At the end of wave P0-W6 (commit `1eb8f70`) pytest collects 299 tests. On Linux 295 pass and 4 are skipped; on Windows 296 pass and 3 are skipped; none is an expected failure. The skips differ: on Linux the four Windows-only tests (the Job Object probe, the summary screen's folder-list test, the CreateTime read and the bulk snapshot's smoke run); on Windows the two POSIX-only tests in tests/test_files.py and tests/test_growth.py and the Linux-only wall-clock test in tests/test_attribution.py.
 - The execution prompt, run from 20 to 23 November 2026, told its session that this baseline exists, and the plan it wrote, [`PLAN.md`](PLAN.md), starts from it: phase P0 repairs it and every later phase builds on it (plan choice C9). The build starts from [`prompts/02-orchestration-prompt.md`](../prompts/02-orchestration-prompt.md).
 
 ## Not in the baseline, and why
@@ -463,7 +463,7 @@ The command line, with the first five commands: doctor, top, config show, config
 
 ### Component test files
 
-One test file per component (`docs/17-build-prompt.md:43`): `tests/test_models.py`, `test_units.py`, `test_config.py`, `test_histogram.py`, `test_privacy.py`, `test_psutil_provider.py`, `test_sampler.py`, `test_attribution.py`, `test_files.py`, `test_raw.py`, `test_rollup.py`, `test_query.py`, `test_growth.py`, `test_cli.py` and `tests/test_platform_check.py`. A test lives in the file of the component its assertions check.
+One test file per component (`docs/17-build-prompt.md:43`): `tests/test_models.py`, `test_units.py`, `test_config.py`, `test_histogram.py`, `test_privacy.py`, `test_psutil_provider.py`, `test_sampler.py`, `test_attribution.py`, `test_files.py`, `test_raw.py`, `test_rollup.py`, `test_query.py`, `test_growth.py`, `test_cli.py` and `tests/test_platform_check.py`. `tests/test_examples.py` loads both example files as the product reads them (I70). A test lives in the file of the component its assertions check.
 
 - **Why it exists:** They state what each module promises, and they are how you confirm the files were copied correctly.
 - **Worth knowing:**
@@ -472,6 +472,8 @@ One test file per component (`docs/17-build-prompt.md:43`): `tests/test_models.p
   - `test_cli.py` runs the command line end to end.
   - Run one test with `uv run pytest tests/test_<component>.py -k NAME`.
   - `tests/test_platform_check.py` loads `scripts/platform_check.py` by path and runs its provider, reconciliation and SQLite checks in a temporary folder, with the reconciliation's wait cut to 0.5 s. A change to an interface the script calls then fails on every push; mypy does not check `scripts/`.
+  - `tests/test_probe_bulk.py` loads `scripts/probes/bulk_snapshot.py` (probe 2, P0-W6-T2) by path. On both systems it checks the 64-bit layout of `SYSTEM_PROCESS_INFORMATION` and the parser, on buffers packed at the documented offsets; it also checks the prototype `Snapshot`'s start stamps through `Sampler`, the two-point figure and the trigger. It smoke-runs the probe for 3 ticks of 0.1 s through `Sampler`, `Attributor`, `aggregate` and `RawFile`: with the psutil provider on both systems, and with the bulk prototype on Windows only. A change to those interfaces that breaks the probe then fails on every push.
+  - `scripts/mutation_check.py` (P0-W6-T1) copies the working copy to a temporary folder. It breaks one behaviour at a time there (R110's list, plus mutants for code P0 changed) and runs the whole suite on each. It prints caught or SURVIVED with the first failing test, and exits 0 only when every R110 mutant is caught. It takes about 7 to 9 minutes on Linux.
 - **Builds toward:** Tests
 
 ### `tests/builders.py`
