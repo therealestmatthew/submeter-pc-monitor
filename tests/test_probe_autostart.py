@@ -155,6 +155,18 @@ def test_a_read_back_that_differs_names_the_setting() -> None:
     assert found.differing == ["DisallowStartIfOnBatteries"]
 
 
+def test_a_trigger_user_read_back_as_the_sid_matches_and_hides_the_sid() -> None:
+    # Review round 1: the SID the comparison accepts is printed in its line, and the owner
+    # commits that output; replace_names.py does not replace SIDs, so the line shows <user-sid>.
+    as_sid = READ_BACK.replace(f"<UserId>{USER}</UserId>", f"<UserId>{SID}</UserId>")
+    assert as_sid.count(SID) == 2  # the trigger's user and the principal's
+    found = probe().compare(generated(), as_sid, same_user=[SID])
+    assert (found.matched, found.total) == (8, 8)
+    lines = [row.line() for row in found.rows]
+    assert not [line for line in lines if SID in line]
+    assert "read back user <user-sid>, LogonType InteractiveToken: match" in lines[0]
+
+
 def test_a_refused_registration_decides_the_run_key() -> None:
     assert probe().decision(1) == "HKCU Run key"
     assert probe().decision(-2147024891) == "HKCU Run key"  # E_ACCESSDENIED, as a signed int
