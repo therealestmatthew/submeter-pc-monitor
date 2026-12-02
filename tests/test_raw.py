@@ -137,3 +137,30 @@ def test_the_boot_id_is_kept_in_the_meta_table(tmp_path: Path) -> None:
     with closing(open_read_only(raw.path)) as db:
         kept = db.execute("SELECT value FROM meta WHERE key = 'boot_id'").fetchall()
     assert kept == [(boot,)]
+
+
+def test_a_raw_row_with_no_io_comes_back_none(tmp_path: Path) -> None:
+    """R42 and R46: NULL is unavailable; the total unit and the missing counts are kept."""
+    unread: dict[str, object] = {"io_read_bytes": None, "io_write_bytes": None, "io_missing": 2}
+    written = [
+        workload_store(DAY0, 0.5, 1.0, workload="agent:run", memory_bytes=None, **unread),
+        workload_store(
+            DAY0,
+            0.25,
+            1.0,
+            workload="restricted",
+            io_read_bytes=4096,
+            io_missing=1,
+            processes=3,
+            cpu_missing=1,
+            memory_total_unit_bytes=300 * 1024**2,
+            memory_total_unit_age_s=6.0,
+            memory_missing=2,
+        ),
+    ]
+    raw = RawFile(tmp_path / "day.db")
+    raw.write(batch(DAY0, 1.0), written, {})
+    raw.close()
+    read = RawFile.workload_samples(raw.path, DAY0, DAY0 + 1)
+    assert (read[0].io_read_bytes, read[0].io_write_bytes, read[0].memory_bytes) == (None,) * 3
+    assert read == written

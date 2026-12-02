@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import psutil
 import pytest
-from builders import DAY0, HOUR, MB, fake_process, names, proc, sample, snap
+from builders import DAY0, HOUR, MB, batch, fake_process, names, proc, sample, snap
 
 from submeter.attribution.rules import (
     RESTRICTED,
@@ -203,10 +203,6 @@ def test_capacity_reconciles_with_a_not_seen_by_polling_term() -> None:
     assert not_seen == pytest.approx(0.7)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="R61 known breach: WorkloadSample cannot say unavailable until R42's planned task",
-)
 def test_a_group_polling_never_saw_reports_its_io_and_memory_unavailable() -> None:
     batch = SampleBatch.model_validate(
         {"taken_at": 1001.0, "interval_s": 1.0, "gap": False, "processes": ()}
@@ -217,3 +213,57 @@ def test_a_group_polling_never_saw_reports_its_io_and_memory_unavailable() -> No
     assert total.cpu_s == pytest.approx(0.6)
     fields: tuple[object, ...] = (total.io_read_bytes, total.io_write_bytes, total.memory_bytes)
     assert fields == (None, None, None)
+
+
+def test_a_workload_whose_members_lack_uss_is_partial_with_the_count() -> None:
+    """R46 and I15: the total unit sums the members with a reading and counts the others."""
+    read = sample(20, "chrome", memory_total_unit_bytes=300 * MB, memory_total_unit_read_at=995.0)
+    members = [read, sample(21, "chrome")]  # 21 has no total-unit reading this tick
+    rules = RuleSet(rule=(Rule(workload="browser", exe=("chrome",)),))
+    assignment = Attributor(rules).assign(members)
+    (partial,) = aggregate(batch(1001.0, 1.0, processes=tuple(members)), assignment)
+    assert (partial.memory_total_unit_bytes, partial.memory_missing) == (300 * MB, 1)
+    assert partial.memory_total_unit_age_s == pytest.approx(6.0)  # the oldest reading's age
+    assert partial.memory_bytes == 2 * MB  # the growth unit stays a field of its own
+    (full,) = aggregate(batch(1001.0, 1.0, processes=(read,)), assignment)
+    assert (full.memory_total_unit_bytes, full.memory_missing) == (300 * MB, 0)
+
+
+def test_gpu_load_sums_per_engine_type() -> None:
+    """GPU busy seconds add per engine type; a workload with no reading reads None, not 0."""
+    members = [
+        sample(30, "game", gpu_engine_busy_s=(("3D", 0.5), ("Copy", 0.25))),
+        sample(31, "game", gpu_engine_busy_s=(("3D", 0.25), ("VideoDecode", 0.125))),
+        sample(32, "game"),
+        sample(40, "tool"),
+    ]
+    rules = RuleSet(rule=(Rule(workload="game", exe=("game",)),))
+    totals = aggregate(
+        batch(1001.0, 1.0, processes=tuple(members)), Attributor(rules).assign(members)
+    )
+    by_name = {total.workload: total for total in totals}
+    assert by_name["game"].gpu_engine_busy_s == (
+        ("3D", 0.75),
+        ("Copy", 0.25),
+        ("VideoDecode", 0.125),
+    )
+    assert by_name["game"].gpu_missing == 1
+    assert (by_name[UNATTRIBUTED].gpu_engine_busy_s, by_name[UNATTRIBUTED].gpu_missing) == (None, 1)
+
+
+def test_restricted_is_polled_with_partial_marks_and_memory_unavailable() -> None:
+    """R65 and I7 (a): the source names the CPU path; each figure carries its own mark."""
+    readings = [(0.25, None, None), (None, None, None), (0.5, 4096, 512)]  # CPU, read, written
+    members = [
+        sample(
+            50 + i, "x", restricted=True, cmdline=None, cpu_s=cpu, io_read_bytes=r, io_write_bytes=w
+        )
+        for i, (cpu, r, w) in enumerate(readings)
+    ]
+    assignment = Attributor(RuleSet()).assign(members)
+    (total,) = aggregate(batch(1001.0, 1.0, processes=tuple(members)), assignment)
+    assert (total.workload, total.source.value) == (RESTRICTED, "polled")
+    assert (total.memory_total_unit_bytes, total.memory_missing) == (None, 3)  # memory n/a
+    assert (total.io_read_bytes, total.io_write_bytes, total.io_missing) == (4096, 512, 2)
+    assert total.cpu_s == pytest.approx(0.75)
+    assert (total.cpu_missing, total.processes) == (1, 3)

@@ -61,3 +61,29 @@ def test_a_bucket_keeps_its_interval_bounds_and_capacity_in_core_seconds() -> No
     assert merged.capacity_core_s == four.covered_s * 4 + eight.covered_s * 8 == 64.0
     assert (four.interval_min_s, four.interval_max_s) == (1.0, 5.0)
     assert (merged.interval_min_s, merged.interval_max_s) == (1.0, 5.0)
+
+
+def test_a_bucket_over_none_and_int_samples_keeps_the_missing_count() -> None:
+    """R42 and I15: a None is never summed as 0; the bucket counts the members missing it."""
+    unread: dict[str, object] = {"io_read_bytes": None, "io_write_bytes": None}
+    samples = [
+        workload_store(DAY0 + 1, 1.0, 1.0, io_read_bytes=100, io_write_bytes=10, io_missing=0),
+        workload_store(DAY0 + 2, 1.0, 1.0, processes=3, io_missing=3, **unread),
+        workload_store(DAY0 + 3, 1.0, 1.0, io_read_bytes=50, io_write_bytes=5, io_missing=1),
+    ]
+    (partial,) = roll_up(samples, width_s=HOUR, logical_cores=8)
+    assert (partial.io_read_bytes, partial.io_write_bytes, partial.io_missing) == (150, 15, 4)
+    later = [workload_store(DAY0 + HOUR + 1, 1.0, 1.0, processes=2, io_missing=2, **unread)]
+    (unavailable,) = roll_up(later, width_s=HOUR, logical_cores=8)
+    assert (unavailable.io_read_bytes, unavailable.io_write_bytes) == (None, None)
+    assert unavailable.io_missing == 2
+    merged = merge([partial, unavailable], start=DAY0, width_s=2 * HOUR)
+    assert (merged.io_read_bytes, merged.io_write_bytes, merged.io_missing) == (150, 15, 6)
+    alone = merge([unavailable], start=DAY0 + HOUR, width_s=HOUR)
+    assert (alone.io_read_bytes, alone.io_missing) == (None, 2)
+    # A sample with no growth-unit memory leaves the memory gauges to the samples that have it.
+    gauged = [workload_store(DAY0 + 1, 1.0, 1.0, memory_bytes=None), *samples[:1]]
+    (bucket,) = roll_up(gauged, width_s=HOUR, logical_cores=8)
+    assert (bucket.memory_min, bucket.memory_max, bucket.memory_mean) == (100, 100, 100.0)
+    (none,) = roll_up(gauged[:1], width_s=HOUR, logical_cores=8)
+    assert (none.memory_min, none.memory_max, none.memory_mean, none.memory_last) == (None,) * 4
