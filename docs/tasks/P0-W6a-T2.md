@@ -163,10 +163,48 @@ New with this card: CQ-27 to CQ-32, numbered after those of `docs/tasks/P0-W6a-T
 
 ### Round 1
 
-- Reviewer agent id:
-- Date:
-- Verdict: PASS, CHANGES or BLOCKED
+- Reviewer agent id: a2ebed510ff0d91f2
+- Date: 2026-12-02 17:37
+- Verdict: PASS
 - Reply (word for word):
+
+> PASS
+>
+> Review of P0-W6a-T2, round 1. Branch origin/task/P0-W6a-T2 at 41fa114 (the report commit, which is empty). Base B is 6e94aec. Checks were run on Linux in my own working copy: /code/submeter-pc-monitor/submeter-pc-monitor-extract/.claude/worktrees/agent-a2ebed510ff0d91f2, detached at 41fa114.
+>
+> 1. Ownership: pass. `git diff --name-only 6e94aec origin/task/P0-W6a-T2` lists only `scripts/probes/owner_summary.py` and `tests/test_probe_owner_summary.py`. Both are on the card's Owns list. `pyproject.toml` and `uv.lock` are untouched.
+>
+> 2. Tests first: pass.
+>    - The first commit after B is 7992904. `git diff --name-only 6e94aec 7992904` lists only `tests/test_probe_owner_summary.py`.
+>    - CI run 46985386919 (headSha 7992904) failed as `docs/PLAN.md` 7.2 step 1 expects. On both checks-windows and checks-linux, ruff, format and the three mypy steps passed; only pytest failed.
+>    - Exactly the 11 tests the card names failed, as AttributeError, KeyError or assertion failures, none of them as errors: checks-windows "11 failed, 296 passed, 3 skipped", checks-linux "11 failed, 295 passed, 4 skipped".
+>    - `git diff 7992904 HEAD --stat` touches only `scripts/probes/owner_summary.py`, so the tests did not change after the test-only commit.
+>    - CI run 46985842288 (headSha fa23a72, the last change commit) succeeded in both jobs: checks-windows "307 passed, 3 skipped", checks-linux "306 passed, 4 skipped" (the skip is the Windows-only test at :721).
+>
+> 3. Acceptance: pass for all eight commands on the card.
+>    - A1: `uv run pytest tests/test_probe_owner_summary.py -q -rfEs` gave "26 passed, 1 skipped". The skip names Windows ("icacls and Windows folder lists exist only on Windows").
+>    - A2: the seven AGENTS.md checks all passed. `uv sync` ok; `ruff check` "All checks passed!"; `ruff format --check` "188 files already formatted"; each of the three mypy runs "Success: no issues found in 58 source files"; `uv run pytest` "306 passed, 4 skipped". CI for fa23a72 succeeded on both runners, as in check 2.
+>    - A3 and A4: as in checks 1 and 2.
+>    - A5: with no argument, and with `no-such-folder`, the script printed "usage: owner_summary.py <folder>   (the folder must exist)" and exit=2.
+>    - A6: the `grep` for imports shows only `__future__`, `importlib.util`, `os`, `re`, `sys`, `collections.abc`, `pathlib`, `types` and `typing`.
+>    - A7: `git diff 6e94aec HEAD -- tests/test_probe_owner_summary.py | grep -E '^-[^-]'` printed nothing (grep exit 1).
+>    - A8: `git ls-files --eol` shows i/lf for both files.
+>
+> 4. Rules: pass.
+>    - Fixed rules: the script only reads files. It imports no network or subprocess module and writes nothing. Every line it prints still goes through `replace_names.substitute`, as at B.
+>    - Copying no free text from the files: the probe 3 reason holds only a count and fixed words. `test_probe_3_reads_its_b3_line` and `test_the_probes_screen_never_shows_a_name` check that "zelda" and "AppData" are absent.
+>    - Unavailable is never zero or a guess: a missing or unfinished file, a run that is not evidence, a non-zero exit and an unknown decision all give `unavailable` with a reason.
+>    - The reasons and constants match the card's Provides table word for word.
+>    - I checked the probe strings against the merged probes: `job_object.py` STANDS, STOP and OWNER at :75-77; `autostart.py` :345, :363 and :373; `bulk_snapshot.py` :923-927, :1071, :1078-1079, :1085 and :495-497.
+>    - The 8-marked reader uses fullmatch (`_matches`), so "3 passed, 295 deselected" with exit=5 gives `fail`, as the card requires.
+>    - Tests use only the planted names; a grep of the test diff for this machine's user and host name found 0 matches.
+>    - There is no new dependency, and the task has no gate harness.
+>
+> 5. Line endings and size: pass. Both files are i/lf. The diff stat is "217 ++++++++++++++++--" on the script and "+453" on the tests: 653 insertions and 17 deletions, 670 changed lines in all, and no file rewritten whole. That is above about 600, but within the 1,250 the card's Size row allows for this branch under PD-009.
+>
+> 6. Report: pass. `git log -1 --format=%B origin/task/P0-W6a-T2` has every heading of 3.4.1, in order: Report, Base commit / Branch / Working copy, Round, Test-only commit, Change commits, Checks (Linux), CI, Files changed, docs/14, Change requests, Questions for the lead, Timings, Processes stopped. "docs/14: none" matches the card, which expects no docs/14 change for a script under `scripts/probes/`.
+>
+> Nothing was committed or pushed, and no fault was planted. `git status --porcelain` in my working copy prints nothing; the only state changes are the detached HEAD at 41fa114 and the `uv sync` environment.
 
 ### Round 2
 
