@@ -92,7 +92,7 @@ def batch(at: float, interval: float, **extra: object) -> SampleBatch:
     return SampleBatch(taken_at=at, interval_s=interval, **fields)
 
 
-def process(pid: int, cpu: float, **extra: object) -> ProcessSample:
+def process(pid: int, cpu: float | None, **extra: object) -> ProcessSample:
     fields: dict[str, object] = {"exe": "tool", "cmdline": ("tool",), "cwd": None, "threads": 1}
     fields |= {"parent_pid": None, "io_read_bytes": 0, "io_write_bytes": 0, "memory_bytes": 100}
     fields |= {"first_seen": True, "restricted": False, **extra}
