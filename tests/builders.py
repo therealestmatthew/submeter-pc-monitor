@@ -63,7 +63,11 @@ def snap(
 
 
 def workload(
-    at: float, cpu: float, memory: int = 100 * MB, name: str = "agents", interval: float = 1.0
+    at: float,
+    cpu: float | None,
+    memory: int = 100 * MB,
+    name: str = "agents",
+    interval: float = 1.0,
 ) -> WorkloadSample:
     return WorkloadSample(
         taken_at=at,
@@ -80,7 +84,9 @@ def workload(
 
 
 # ---- batches, from the store tests -----------------------------------------------------------
-def workload_store(at: float, cpu: float, interval: float, **extra: object) -> WorkloadSample:
+def workload_store(
+    at: float, cpu: float | None, interval: float, **extra: object
+) -> WorkloadSample:
     fields: dict[str, object] = {"workload": "steady", "source": "polled", "memory_bytes": 100}
     fields |= {"io_read_bytes": 0, "io_write_bytes": 0, "processes": 1, "started": 0, **extra}
     return WorkloadSample(taken_at=at, interval_s=interval, cpu_s=cpu, **fields)

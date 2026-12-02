@@ -253,3 +253,14 @@ def test_a_raw_row_with_no_io_comes_back_none(tmp_path: Path) -> None:
     read = RawFile.workload_samples(raw.path, DAY0, DAY0 + 1)
     assert (read[0].io_read_bytes, read[0].io_write_bytes, read[0].memory_bytes) == (None,) * 3
     assert read == written
+
+
+def test_a_raw_row_with_no_cpu_comes_back_none(tmp_path: Path) -> None:
+    """I15 and I16: a workload none of whose processes had a CPU reading is stored as NULL."""
+    written = [workload_store(DAY0, None, 1.0, workload="restricted", processes=3, cpu_missing=3)]
+    raw = RawFile(tmp_path / "day.db")
+    raw.write(batch(DAY0, 1.0), written, {})
+    raw.close()
+    assert RawFile.workload_samples(raw.path, DAY0, DAY0 + 1) == written
+    with closing(open_read_only(raw.path)) as db:
+        assert db.execute("SELECT cpu_s FROM workload_raw").fetchall() == [(None,)]

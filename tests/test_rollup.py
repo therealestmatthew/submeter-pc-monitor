@@ -114,3 +114,38 @@ def test_a_bucket_over_none_and_int_samples_keeps_the_missing_count() -> None:
     assert (bucket.memory_min, bucket.memory_max, bucket.memory_mean) == (100, 100, 100.0)
     (none,) = roll_up(gauged[:1], width_s=HOUR, logical_cores=8)
     assert (none.memory_min, none.memory_max, none.memory_mean, none.memory_last) == (None,) * 4
+
+
+def test_a_bucket_whose_samples_have_no_cpu_reading_is_unavailable() -> None:
+    """I15, I16 and the owner's decision of 2026-12-02: a bucket with no CPU reading is stored
+    as unavailable with its missing count, and a sample with no CPU figure adds nothing to the
+    active time or the cores histogram, though its seconds are covered."""
+    unread = [
+        workload_store(DAY0 + 1, None, 1.0, processes=2, cpu_missing=2),
+        workload_store(DAY0 + 3, None, 2.0, processes=3, cpu_missing=3),
+    ]
+    (none,) = roll_up(unread, width_s=HOUR, logical_cores=8)
+    assert (none.cpu_s, none.cpu_missing, none.active_s) == (None, 5, 0.0)
+    assert sum(none.cores_hist) == 0 and cores_percentile(none, 95) is None
+    assert (none.covered_s, none.samples) == (3.0, 2)
+    read = workload_store(DAY0 + 4, 1.0, 1.0, cpu_missing=0)
+    (mixed,) = roll_up([*unread, read], width_s=HOUR, logical_cores=8)
+    assert (mixed.cpu_s, mixed.cpu_missing, mixed.active_s, mixed.covered_s) == (1.0, 5, 1.0, 4.0)
+    assert sum(mixed.cores_hist) == pytest.approx(1.0)
+    # CQ-26: a sample that kept no count adds all its processes when it has no CPU figure, and
+    # nothing when it has one.
+    uncounted = [
+        workload_store(DAY0 + 5, None, 1.0, processes=4),
+        workload_store(DAY0 + 6, 0.5, 1.0, processes=7),
+    ]
+    (counted,) = roll_up(uncounted, width_s=HOUR, logical_cores=8)
+    assert (counted.cpu_s, counted.cpu_missing) == (0.5, 4)
+    (counted_none,) = roll_up(uncounted[:1], width_s=HOUR, logical_cores=8)
+    assert (counted_none.cpu_s, counted_none.cpu_missing) == (None, 4)
+    later = [workload_store(DAY0 + HOUR + 1, None, 1.0, processes=2, cpu_missing=2)]
+    (next_hour,) = roll_up(later, width_s=HOUR, logical_cores=8)
+    merged = merge([mixed, next_hour], start=DAY0, width_s=2 * HOUR)
+    assert (merged.cpu_s, merged.cpu_missing) == (1.0, 7)
+    alone = merge([next_hour], start=DAY0 + HOUR, width_s=HOUR)
+    assert (alone.cpu_s, alone.cpu_missing) == (None, 2)
+    assert merge([none], start=DAY0, width_s=HOUR).cpu_s is None

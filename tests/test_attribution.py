@@ -318,6 +318,30 @@ def test_a_workload_total_sums_memory_io_and_cpu_over_its_processes() -> None:
     assert (total.io_read_bytes, total.io_write_bytes, total.io_missing) == (1000, 100, 0)
 
 
+def test_a_workload_none_of_whose_members_has_cpu_reads_none() -> None:
+    """I15 and I16: no member with a CPU reading makes the workload's CPU None, never 0, with
+    every member counted as missing; it sorts after every workload with a figure (CQ-24). A
+    tagged workload still reports its kernel group's CPU."""
+    members = [
+        sample(30, "game", cpu_s=None),
+        sample(31, "game", cpu_s=None),
+        sample(40, "tool", cpu_s=0.0),
+    ]
+    rules = RuleSet(rule=(Rule(workload="game", exe=("game",)),))
+    assignment = Attributor(rules).assign(members)
+    polled = batch(1001.0, 1.0, processes=tuple(members))
+    totals = aggregate(polled, assignment)
+    assert [total.workload for total in totals] == [UNATTRIBUTED, "game"]
+    unattributed, game = totals
+    assert (game.cpu_s, game.cpu_missing, game.processes) == (None, 2, 2)
+    assert (unattributed.cpu_s, unattributed.cpu_missing) == (0.0, 0)
+    group = GroupTotals(cpu_s=0.6, io_read_bytes=None, io_write_bytes=None, processes=2)
+    tagged = aggregate(polled, assignment, kernel_workloads={"game": group})
+    by_name = {total.workload: total for total in tagged}
+    kernel = by_name["game"]
+    assert (kernel.cpu_s, kernel.cpu_missing, kernel.source.value) == (0.6, 0, "kernel")
+
+
 def test_restricted_is_polled_with_partial_marks_and_memory_unavailable() -> None:
     """R65 and I7 (a): the source names the CPU path; each figure carries its own mark."""
     readings = [(0.25, None, None), (None, None, None), (0.5, 4096, 512)]  # CPU, read, written
