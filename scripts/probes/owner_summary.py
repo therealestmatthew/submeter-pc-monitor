@@ -1,13 +1,16 @@
-"""The step-1 summary screen of P0 on the work PC: one word per item of P0-O1's summary table.
+"""The summary screens of P0's owner tasks: one word per item of P0-O1's or P0-O2's summary table.
 
-Run it from the repository root, after steps 1 to 10 of the procedure:
+Run it from the repository root. The folder's last part chooses the screen: `probes` gives
+P0-O2's 16 items (docs/tasks/P0-W6a-T2.md, Provides), any other folder P0-O1's 14 items:
 
     uv run python scripts/probes/owner_summary.py docs/review/ground-windows/step1
+    uv run python scripts/probes/owner_summary.py docs/review/ground-windows/probes
 
-Each item is read from the one file its step wrote (docs/review/ground-windows/step1-procedure.md)
-and gets exactly one word: `pass` or `fail`; for interrupt and DPC time (decision B4) `subtract`,
-`keep` or `ask`; or `unavailable`, with the reason, when the file cannot say. The first of these
-rules that applies gives the word (docs/tasks/P0-W3-T4.md, Provides):
+P0-O1's screen, after steps 1 to 10 of docs/review/ground-windows/step1-procedure.md: each item
+is read from the one file its step wrote and gets exactly one word: `pass` or `fail`; for
+interrupt and DPC time (decision B4) `subtract`, `keep` or `ask`; or `unavailable`, with the
+reason, when the file cannot say. The first of these rules that applies gives the word
+(docs/tasks/P0-W3-T4.md, Provides):
 
 1. The file is missing, cannot be read as UTF-8 or UTF-16, or has no last line `exit=<code>`:
    unavailable.
@@ -19,11 +22,22 @@ rules that applies gives the word (docs/tasks/P0-W3-T4.md, Provides):
 The first line, `$ <command>`, and the echoed script blocks of steps 4 and 10 are never read as a
 result: every result pattern needs a value they cannot hold (digits, True or False, a level name).
 
+P0-O2's screen, after the steps of docs/review/ground-windows/probes-procedure.md, reads the
+check run's files under `checks/` (docs/PLAN.md 6.2 step 4) and the probes' files: the integrity
+level, the seven checks, the platform check and Defender as P0-O1's screen does; `8-marked` is
+`pass` with exit=0, or exit=5 with a pytest summary of deselected tests only; probe 1 in each
+shell is `pass` or `fail` from its `B1: ` line; probe 2's trigger is `fired` or `not fired`
+from its `trigger: ` line, only in a run the probe marks as a standard user's and not as "not
+evidence"; probe 3 is `scheduled task` or `Run key` from its `B3: ` line. Rule 1 applies first
+to every item, and a word the file cannot give is `unavailable` with the reason; probes 2 and 3
+never read `fail`.
+
 It reads only the files of the folder it is given and the variables USERNAME and USERDOMAIN. It
 writes nothing, starts no process, opens no connection and changes nothing. It prints only fixed
 words and reasons, numbers, a level name, file names and the commit, never free text from a
 file, and every line it prints goes through replace_names.py's replacement of this machine's
-names. Exit code: 0 when every item reads pass or a B4 word, 1 otherwise, 2 for a usage error.
+names. Exit code: 0 when every item reads pass or a B4 word (P0-O1), or pass, not fired,
+scheduled task or Run key (P0-O2); 1 otherwise; 2 for a usage error.
 """
 
 from __future__ import annotations
@@ -72,6 +86,40 @@ CLOSING = (
     "pushed.",
 )
 USAGE = "usage: owner_summary.py <folder>   (the folder must exist)"
+
+# P0-O2's screen (docs/tasks/P0-W6a-T2.md, Provides).
+PROBES_FOLDER = "probes"  # the last part of docs/review/ground-windows/probes (CQ-30)
+FIRED, NOT_FIRED, TASK, RUN_KEY = "fired", "not fired", "scheduled task", "Run key"
+PROBES_GOOD = {PASS, NOT_FIRED, TASK, RUN_KEY}
+PROBES_CLOSING = (
+    "The start-up time (P0.14) has no pass mark and is not shown.",
+    "A fail on probe 1 or a trigger that fired, whose reason says it stops the build, stops it: "
+    "tell the lead now.",
+    "Tell the lead the word on each line. On the work PC nothing from this machine is copied, "
+    "committed or pushed.",
+)
+# pytest's summary line when every test was deselected (`Save 8-marked`, exit=5).
+DESELECTED_LINE = re.compile(
+    r"(?:=+ )?\d+ deselected(?:, \d+ warnings?)? in \d+(?:\.\d+)?s(?: \(\d+:\d{2}:\d{2}\))?(?: =+)?"
+)
+B1_LINE = "B1: "  # scripts/probes/job_object.py:1126
+B1_STANDS = "the holder design stands"  # job_object.py:75, STANDS
+B1_STOP = "stop and ask"  # job_object.py:76, STOP
+B1_OWNER = "B1 goes to the owner"  # job_object.py:77, OWNER
+B3_LINE = "B3: "  # scripts/probes/autostart.py:373
+B3_WORDS = {"scheduled task": TASK, "HKCU Run key": RUN_KEY}  # autostart.py:225, decision
+PROBLEM_LINE = "problem: "  # autostart.py:363
+DELETE_FAILED = "problem: the delete FAILED"  # autostart.py:345
+STANDARD_USER = "running as: a standard user"  # scripts/probes/bulk_snapshot.py:927
+RUNNING_AS = "running as: "  # bulk_snapshot.py:922-927
+ADMINISTRATOR = "running as: an administrator"  # bulk_snapshot.py:925
+NOT_EVIDENCE = "not evidence"  # bulk_snapshot.py:925, 1027 and 1078-1079
+TRIGGER_LINE = "trigger: "  # bulk_snapshot.py:1088, describe_trigger at 493-500
+TRIGGER_READINGS = (
+    ("trigger: fires: ", "fires"),  # bulk_snapshot.py:495
+    ("trigger: does not fire: ", "does not fire"),  # bulk_snapshot.py:497
+    ("trigger: not judged: ", "not judged"),  # bulk_snapshot.py:1071 and 1085
+)
 
 
 def _load_replace_names() -> ModuleType:
@@ -293,6 +341,103 @@ def appdata_location(lines: list[str], code: int) -> Result:
     return UNAVAILABLE, f"exit={code} although both folders are local"
 
 
+# --- the items of P0-O2 ------------------------------------------------------------------------
+
+
+def _last(prefix: str, lines: Sequence[str]) -> str | None:
+    """The rest of the last line that starts with prefix, or None."""
+    found = [line[len(prefix) :].strip() for line in lines if line.startswith(prefix)]
+    return found[-1] if found else None
+
+
+@_finished
+def marked_tests(lines: list[str], code: int) -> Result:
+    """checks/8-marked.txt: exit=0, or exit=5 with a pytest summary of deselected tests only."""
+    if code == 0:
+        return PASS, ""
+    if code != 5:
+        return FAIL, f"exit={code}"
+    if _matches(DESELECTED_LINE, lines):
+        return PASS, ""
+    return FAIL, "exit=5 and not only deselected tests"
+
+
+@_finished
+def probe_1(lines: list[str], code: int) -> Result:
+    """job-object-<shell>.txt: the last `B1: ` line (CQ-16, CQ-27)."""
+    decision = _last(B1_LINE, lines)
+    if decision is None:
+        return UNAVAILABLE, f"exit={code} and no B1: line: run the probe again in this shell"
+    if decision == B1_STOP:
+        return FAIL, "B1: stop and ask: step a or b failed; this stops the build; tell the lead now"
+    if decision == B1_OWNER:
+        return FAIL, "B1 goes to the owner: step d or h was not as expected; tell the lead"
+    if decision != B1_STANDS:
+        return UNAVAILABLE, f"exit={code} and the B1: line holds none of the three decisions"
+    if code != 0:
+        return UNAVAILABLE, f"exit={code} although the B1: line reads {B1_STANDS}"
+    return PASS, ""
+
+
+def not_evidence(lines: Sequence[str]) -> str | None:
+    """Why probe 2's run is not evidence, or None when it is a standard user's real run."""
+    running = {line.strip() for line in lines if line.startswith(RUNNING_AS)}
+    if any(line.startswith(ADMINISTRATOR) for line in running):
+        return "an administrator ran it"
+    if running != {STANDARD_USER}:
+        return "the account could not be checked"
+    if any(NOT_EVIDENCE in line.casefold() for line in lines):
+        return "a smoke run"
+    return None
+
+
+@_finished
+def probe_2(lines: list[str], code: int) -> Result:
+    """bulk-snapshot.txt: the last `trigger: ` line, in a run that is evidence (CQ-28)."""
+    line = _last(TRIGGER_LINE, lines)
+    found = None if line is None else TRIGGER_LINE + line
+    reading = next(
+        (word for prefix, word in TRIGGER_READINGS if found and found.startswith(prefix)), None
+    )
+    why = not_evidence(lines)
+    if why is not None:
+        told = "; tell the lead now" if reading == "fires" else ""
+        return UNAVAILABLE, (
+            f"this run is not evidence ({why}); the trigger line reads {reading or 'nothing'}{told}"
+        )
+    if reading == "fires":
+        return FIRED, "the trigger fired: this stops the build; tell the lead now"
+    if reading == "not judged":
+        return UNAVAILABLE, "the trigger was not judged: run the probe again"
+    if line is None:
+        return UNAVAILABLE, f"exit={code} and no trigger: line"
+    if reading is None:
+        return UNAVAILABLE, f"exit={code} and the trigger: line holds none of the three readings"
+    if code != 0:
+        return UNAVAILABLE, f"exit={code} although the trigger line reads does not fire"
+    return NOT_FIRED, ""
+
+
+@_finished
+def probe_3(lines: list[str], code: int) -> Result:
+    """autostart.txt: the last `B3: ` line, with exit=0 (CQ-29). Never fail."""
+    word = B3_WORDS.get(_last(B3_LINE, lines) or "")
+    if word is None:
+        return UNAVAILABLE, f"exit={code} and no B3: line"
+    if code == 0:
+        return word, ""
+    problems = sum(1 for line in lines if line.startswith(PROBLEM_LINE))
+    why = (
+        f"exit={code} with {problems} problem lines although B3 reads {word}; read autostart.txt "
+        "on this machine"
+    )
+    if any(line.startswith(DELETE_FAILED) for line in lines):
+        why += (
+            "; the probe's task was not deleted: remove \\SubmeterAutostartProbe in Task Scheduler"
+        )
+    return UNAVAILABLE, why
+
+
 # --- the screen --------------------------------------------------------------------------------
 
 Reader = Callable[[str], Result]
@@ -316,6 +461,25 @@ ITEMS: tuple[tuple[str, str, Reader | None], ...] = (
     ("AppData and Local AppData", "appdata-location.txt", appdata_location),
 )
 FILES = (COMMIT_FILE, *(name for _label, name, _reader in ITEMS))
+
+# P0-O2's items, in the order of its summary table; checks/ is `Save`'s folder (docs/PLAN.md 6.2
+# step 4), named with a forward slash on both systems.
+CHECKS_FOLDER = "checks"
+SHELLS = ("terminal", "vscode", "claude-code")
+PROBES_ITEMS: tuple[tuple[str, str, Reader | None], ...] = (
+    ("integrity level", f"{CHECKS_FOLDER}/0-integrity.txt", integrity_level),
+    *((f"check {name}", f"{CHECKS_FOLDER}/{name}.txt", check) for name in CHECK_FILES),
+    ("check 8-marked", f"{CHECKS_FOLDER}/8-marked.txt", marked_tests),
+    *((f"probe 1 in {shell}", f"job-object-{shell}.txt", probe_1) for shell in SHELLS),
+    ("probe 2 trigger (B2)", "bulk-snapshot.txt", probe_2),
+    ("probe 3 autostart (B3)", "autostart.txt", probe_3),
+    ("platform check", "platform-check.txt", platform_check),
+    ("Defender", "defender-asr.txt", defender),
+)
+PROBES_FILES = (
+    f"{CHECKS_FOLDER}/{COMMIT_FILE}",
+    *(name for _label, name, _reader in PROBES_ITEMS),
+)
 
 
 def read_text(path: Path) -> str | Result:
@@ -354,11 +518,16 @@ def commit(folder: Path) -> str:
     return "commit unavailable: no line of 40 hexadecimal digits"
 
 
-def summarise(folder: Path, users: Collection[str]) -> list[tuple[str, str, str, str]]:
-    """(word, label, file, reason) for each item, in the order of P0-O1's summary table."""
+def summarise(
+    folder: Path,
+    users: Collection[str],
+    items: Sequence[tuple[str, str, Reader | None]] = ITEMS,
+) -> list[tuple[str, str, str, str]]:
+    """(word, label, file, reason) for each item, in the order of the owner task's summary
+    table: P0-O1's by default, or P0-O2's with PROBES_ITEMS."""
     rows = []
-    for label, name, reader in ITEMS:
-        text = read_text(folder / name)
+    for label, name, reader in items:
+        text = read_text(folder.joinpath(*name.split("/")))
         if not isinstance(text, str):
             word, reason = text
         elif reader is None:
@@ -369,13 +538,19 @@ def summarise(folder: Path, users: Collection[str]) -> list[tuple[str, str, str,
     return rows
 
 
-def render(shown: str, head: str, rows: Sequence[tuple[str, str, str, str]]) -> list[str]:
+def render(
+    shown: str,
+    head: str,
+    rows: Sequence[tuple[str, str, str, str]],
+    title: str = "Step 1 summary",
+    closing: Sequence[str] = CLOSING,
+) -> list[str]:
     widths = [max(len(row[column]) for row in rows) for column in range(3)]
-    lines = [f"Step 1 summary of {shown}, {head}", ""]
+    lines = [f"{title} of {shown}, {head}", ""]
     for word, label, name, reason in rows:
         columns = [word.ljust(widths[0]), label.ljust(widths[1]), name.ljust(widths[2])]
         lines.append("  ".join([*columns, reason]).rstrip())
-    return [*lines, "", *CLOSING]
+    return [*lines, "", *closing]
 
 
 def main(argv: Sequence[str]) -> int:
@@ -389,10 +564,18 @@ def main(argv: Sequence[str]) -> int:
         show(USAGE)
         return 2
     folder = Path(argv[0])
-    rows = summarise(folder, current_users(os.environ))
-    for line in render(argv[0], commit(folder), rows):
+    users = current_users(os.environ)
+    if folder.resolve().name == PROBES_FOLDER:  # P0-O2's folder (CQ-30)
+        rows = summarise(folder, users, PROBES_ITEMS)
+        head = commit(folder / CHECKS_FOLDER)
+        lines = render(argv[0], head, rows, "P0-O2 summary", PROBES_CLOSING)
+        good = PROBES_GOOD
+    else:
+        rows = summarise(folder, users)
+        lines, good = render(argv[0], commit(folder), rows), GOOD
+    for line in lines:
         show(line)
-    return 0 if all(row[0] in GOOD for row in rows) else 1
+    return 0 if all(row[0] in good for row in rows) else 1
 
 
 if __name__ == "__main__":
