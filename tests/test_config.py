@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import enum
+import functools
 import inspect
 from pathlib import Path
 
@@ -13,6 +15,7 @@ from submeter.attribution.rules import Rule
 from submeter.cli import app
 from submeter.collector import sampler
 from submeter.core.config import AlertRule, ConfigError, Settings, load_settings
+from submeter.core.units import parse_duration, parse_percent, parse_rate, parse_size
 
 
 def test_config_layers_and_sources(tmp_path: Path) -> None:
@@ -34,6 +37,89 @@ def test_config_layers_and_sources(tmp_path: Path) -> None:
     assert loaded.sources["sampling.active_interval"] == "file"
     assert loaded.sources["sampling.idle_after"] == "env"
     assert dict((key, source) for key, _, source in loaded.effective())["api.port"] == "default"
+
+
+def test_a_flag_beats_the_environment_which_beats_the_file(tmp_path: Path) -> None:
+    """R110, config precedence. Mutants caught: a command-line override losing to the
+    environment; the layers applied in reverse, so the file beats the environment."""
+    file = tmp_path / "submeter.toml"
+    file.write_text('[sampling]\nidle_after = "30s"\nidle_interval = "10s"\n')
+    env = {"SUBMETER_SAMPLING__IDLE_AFTER": "40s", "SUBMETER_SAMPLING__IDLE_INTERVAL": "20s"}
+    flag = {"sampling": {"idle_after": "50s"}}
+    loaded = load_settings(file, env=env, overrides=flag)
+    sampling = loaded.settings.sampling
+    assert (sampling.idle_after, sampling.idle_interval) == (50.0, 20.0)
+    assert (loaded.sources["sampling.idle_after"], loaded.sources["sampling.idle_interval"]) == (
+        "flag",
+        "env",
+    )
+    without_flag = load_settings(file, env=env).settings.sampling
+    assert (without_flag.idle_after, without_flag.idle_interval) == (40.0, 20.0)
+    file_only = load_settings(file, env={}).settings.sampling
+    assert (file_only.idle_after, file_only.idle_interval) == (30.0, 10.0)
+
+
+# Each default as the "Default" column of docs/08-configuration.md writes it, parsed by the
+# setting's own unit. A default changed in the code and not in the table fails here.
+DOCS_08_DEFAULTS: list[tuple[str, object]] = [
+    ("sampling.mode", "adaptive"),
+    ("sampling.active_interval", parse_duration("2s")),
+    ("sampling.idle_interval", parse_duration("5s")),
+    ("sampling.idle_after", parse_duration("60s")),
+    ("sampling.uss_interval", parse_duration("30s")),
+    ("sampling.uss_top_n", 25),
+    ("sampling.gpu_interval", parse_duration("2s")),
+    ("sampling.thermal_interval", parse_duration("5s")),
+    ("sampling.network_interval", parse_duration("5s")),
+    ("sampling.on_battery_multiplier", 2.0),
+    ("sampling.overhead_limit.idle", parse_percent("1%")),
+    ("sampling.overhead_limit.active", parse_percent("3%")),
+    ("storage.retention.raw", parse_duration("48h")),
+    ("storage.retention.executables", parse_duration("1y")),
+    ("storage.disk_budget", parse_size("2GB")),
+    ("storage.change_threshold.cpu_points", 0.5),
+    ("storage.change_threshold.memory", parse_size("8MB")),
+    ("storage.keyframe_interval", parse_duration("10m")),
+    ("storage.backups.keep", 3),
+    ("analysis.leak.min_duration", parse_duration("2h")),
+    ("analysis.leak.min_slope", parse_rate("50MB/h")),
+    ("analysis.slow_growth.window", parse_duration("7d")),
+    ("analysis.baseline.learning_period", parse_duration("7d")),
+    ("analysis.baseline.window", parse_duration("14d")),
+    ("analysis.baseline.sensitivity", 4.0),
+    ("verdict.window", parse_duration("5m")),
+    ("verdict.min_confidence", "moderate"),
+    ("alerts.cooldown", parse_duration("15m")),
+    ("alerts.quiet_hours", None),
+    ("alerts.channels", ("dashboard", "desktop")),
+    ("attribution.rules_file", "rules.toml"),
+    ("attribution.inherit_from_parent", True),
+    ("attribution.unattributed_alert", parse_percent("10%")),
+    ("attribution.max_workload_names", 200),
+    ("privacy.redaction", "exe_only"),
+    ("privacy.redact_patterns", ()),
+    ("providers.enabled", ()),
+    ("api.port", 8787),
+    ("api.mcp_enabled", False),
+    ("ui.units", "GiB"),
+    ("ui.default_range", parse_duration("1h")),
+]
+
+
+def test_every_default_is_the_one_docs_08_gives() -> None:
+    """R110, the docs/08 defaults. Mutant caught: a default changed (idle_after 61s,
+    retention.raw 72h, keyframe_interval 5m). The ranges are checked, bound by bound, by
+    test_each_bounded_setting_just_outside_its_bound_is_refused below."""
+    loaded = load_settings(env={})
+    found = {
+        dotted: functools.reduce(getattr, dotted.split("."), loaded.settings)
+        for dotted, _ in DOCS_08_DEFAULTS
+    }
+    assert {
+        dotted: value.value if isinstance(value, enum.Enum) else value
+        for dotted, value in found.items()
+    } == dict(DOCS_08_DEFAULTS)
+    assert {source for _, _, source in loaded.effective()} == {"default"}
 
 
 def test_config_refuses_bad_values(tmp_path: Path) -> None:

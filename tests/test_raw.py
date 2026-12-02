@@ -149,6 +149,85 @@ def test_the_boot_id_is_kept_in_the_meta_table(tmp_path: Path) -> None:
     assert kept == [(boot,)]
 
 
+def _process_rows(path: Path) -> list[tuple[float, int, float, int, int]]:
+    """Every process_raw row as (ts, pid, cpu_s, memory_bytes, keyframe), in time order."""
+    with closing(open_read_only(path)) as db:
+        return db.execute(
+            "SELECT ts, pid, cpu_s, memory_bytes, keyframe FROM process_raw ORDER BY ts, pid"
+        ).fetchall()
+
+
+def test_cpu_pending_when_a_process_exits_is_written_at_its_exit(tmp_path: Path) -> None:
+    """R110, raw CPU pending at exit. Mutant caught: the pending CPU thrown away when a process
+    exits. The row is there before the file closes, at the tick that reports the exit."""
+    raw, quiet = RawFile(tmp_path / "day.db"), process(1, 0.001)
+    for k in range(1, 5):  # first seen, then 0.1% of a core: under the change threshold
+        raw.write(batch(DAY0 + k, 1.0, processes=(quiet,)), [], {})
+    raw.write(batch(DAY0 + 5, 1.0, exited=(quiet.key,)), [], {})
+    assert raw.process_cpu_total() == pytest.approx(0.004)
+    rows = _process_rows(raw.path)
+    raw.close(at=DAY0 + 5)
+    assert [(ts - DAY0, round(cpu, 9)) for ts, _, cpu, _, _ in rows] == [(1, 0.001), (5, 0.003)]
+
+
+def test_cpu_pending_at_midnight_and_at_close_reaches_the_file(tmp_path: Path) -> None:
+    """R110, raw CPU pending at rollover and at close. Mutants caught: the CPU a quiet process
+    had pending thrown away when the store moves to the next day's file; and when the store
+    closes."""
+    files = FileMap.discover({"SUBMETER_HOME": str(tmp_path)})
+    store, quiet = RawStore(files), process(1, 0.001)
+    for at in (DAY0 - 3, DAY0 - 2, DAY0 - 1, DAY0 + 1, DAY0 + 2, DAY0 + 3):
+        store.write(batch(at, 1.0, processes=(quiet,)), [], {})
+    store.close()
+    yesterday = _process_rows(files.raw_file(date(2026, 11, 19)))
+    today = _process_rows(files.raw_file(date(2026, 11, 20)))
+    assert [(ts - DAY0, round(cpu, 9)) for ts, _, cpu, _, _ in yesterday] == [
+        (-3, 0.001),
+        (-1, 0.002),
+    ]
+    assert [(ts - DAY0, round(cpu, 9)) for ts, _, cpu, _, _ in today] == [(1, 0.001), (3, 0.002)]
+
+
+def test_a_keyframe_follows_each_keyframe_interval(tmp_path: Path) -> None:
+    """R110, a keyframe after the first. Mutant caught: no keyframe after the one that opens a
+    file. An idle process with steady memory gets a row only at each keyframe."""
+    files = FileMap.discover({"SUBMETER_HOME": str(tmp_path)})
+    store, idle = RawStore(files, keyframe_interval_s=60.0), process(1, 0.0)
+    for k in range(131):
+        store.write(batch(DAY0 + k, 1.0, processes=(idle,)), [], {})
+    store.close()
+    rows = _process_rows(files.raw_file(date(2026, 11, 20)))
+    assert [(ts - DAY0, keyframe) for ts, _, _, _, keyframe in rows] == [(0, 1), (60, 1), (120, 1)]
+
+
+def test_a_memory_change_of_the_threshold_writes_a_row(tmp_path: Path) -> None:
+    """R110, a memory change writing a row. Mutant caught: no row when only memory moved.
+    A move of the threshold or more writes a row; a smaller one does not."""
+    step = 8 * 1024**2
+    raw = RawFile(tmp_path / "day.db", memory_step=step)
+    for k, memory in enumerate((100 * step, 100 * step, 101 * step, 101 * step + step // 2), 1):
+        raw.write(batch(DAY0 + k, 1.0, processes=(process(1, 0.0, memory_bytes=memory),)), [], {})
+    rows = _process_rows(raw.path)
+    raw.close()
+    assert [(ts - DAY0, memory) for ts, _, _, memory, _ in rows] == [
+        (1, 100 * step),
+        (3, 101 * step),
+    ]
+
+
+def test_the_file_is_in_wal_mode_and_names_each_process_workload(tmp_path: Path) -> None:
+    """R110, WAL mode. Mutants caught: the file left in rollback-journal mode; the workload the
+    attributor gave a process not stored with it."""
+    raw = RawFile(tmp_path / "day.db")
+    tagged, other = process(1, 0.5), process(2, 0.5)
+    raw.write(batch(DAY0, 1.0, processes=(tagged, other)), [], {tagged.key: "browser"})
+    raw.close()
+    with closing(open_read_only(raw.path)) as db:
+        assert db.execute("PRAGMA journal_mode").fetchone() == ("wal",)
+        workloads = db.execute("SELECT pid, workload FROM process ORDER BY pid").fetchall()
+    assert workloads == [(1, "browser"), (2, "unattributed")]
+
+
 def test_a_raw_row_with_no_io_comes_back_none(tmp_path: Path) -> None:
     """R42 and R46: NULL is unavailable; the total unit and the missing counts are kept."""
     unread: dict[str, object] = {"io_read_bytes": None, "io_write_bytes": None, "io_missing": 2}

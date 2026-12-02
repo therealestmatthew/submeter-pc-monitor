@@ -10,6 +10,7 @@ import sqlite3
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from typing import NamedTuple
 from unittest import mock
 
 import psutil
@@ -53,6 +54,52 @@ def test_failed_reads_keep_the_process(monkeypatch: pytest.MonkeyPatch, stamps: 
     assert io_error.io_read_bytes is None and io_error.cwd is None and zombie.cmdline is None
     # the refused CPU read is unavailable, on the process's own key, not a stand-in record
     assert broken.cpu_s is None and broken.restricted and broken.key.started == 7_012
+
+
+def test_a_refused_io_read_keeps_the_process_marked_restricted(
+    monkeypatch: pytest.MonkeyPatch, stamps: mock.Mock
+) -> None:
+    """R110, the provider keeps an I/O-restricted process. Mutant caught: the process dropped
+    from the snapshot when its I/O read is refused. Its CPU and memory are still read."""
+    refused = fake_process(10, io_counters=psutil.AccessDenied(10))
+    monkeypatch.setattr(psutil, "process_iter", lambda: iter([refused, fake_process(11)]))
+    kept, readable = PsutilProvider().snapshot().processes
+    assert (kept.key.pid, kept.restricted, kept.cpu_s) == (10, True, 1.5)
+    assert (kept.io_read_bytes, kept.io_write_bytes) == (None, None)
+    assert kept.memory_bytes in (100, 300)  # rss, or vms on Windows
+    assert (readable.key.pid, readable.restricted) == (11, False)
+
+
+class CpuTimes(NamedTuple):
+    """One core's times as psutil.cpu_times(percpu=True) gives them on Linux."""
+
+    user: float
+    nice: float
+    system: float
+    idle: float
+    iowait: float
+    irq: float
+    softirq: float
+    steal: float
+    guest: float
+    guest_nice: float
+
+
+def test_idle_and_iowait_are_not_counted_as_busy(monkeypatch: pytest.MonkeyPatch) -> None:
+    """R110, the provider does not count idle as busy. Mutant caught: idle time added to busy.
+
+    Busy is every field but idle and iowait, less guest time, which Linux already counts in
+    user and nice.
+    """
+    per_core = [
+        CpuTimes(100.0, 5.0, 20.0, 1000.0, 7.0, 1.0, 2.0, 0.5, 3.0, 0.25),
+        CpuTimes(10.0, 0.0, 5.0, 2000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+    ]
+    monkeypatch.setattr(psutil, "cpu_times", lambda percpu=False: per_core)
+    monkeypatch.setattr(psutil, "process_iter", lambda: iter([]))
+    system = PsutilProvider().snapshot().system
+    assert system.logical_cores == 2
+    assert system.cpu_busy_s == pytest.approx((128.5, 15.0))
 
 
 @pytest.mark.parametrize("refused", ["create_time", "open"])

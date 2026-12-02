@@ -6,7 +6,7 @@ import random
 from pathlib import Path
 
 import pytest
-from builders import DAY0, HOUR, MB, batch, workload, workload_store
+from builders import DAY0, HOUR, MB, batch, bucket, workload, workload_store
 
 from submeter.store.raw import RawFile
 from submeter.store.rollup import cores_percentile, merge, roll_up, well_covered
@@ -61,6 +61,33 @@ def test_a_bucket_keeps_its_interval_bounds_and_capacity_in_core_seconds() -> No
     assert merged.capacity_core_s == four.covered_s * 4 + eight.covered_s * 8 == 64.0
     assert (four.interval_min_s, four.interval_max_s) == (1.0, 5.0)
     assert (merged.interval_min_s, merged.interval_max_s) == (1.0, 5.0)
+
+
+def test_histograms_and_active_seconds_are_weighted_by_time() -> None:
+    """R110, rollup time-weighted histograms and active seconds. Mutants caught: each sample
+    weighing 1 in the cores histogram, not its seconds; active seconds never counted; a sample
+    under the active share (0.5% of a core) counted as active.
+
+    Nine seconds at one core outweigh one second at three, so the upper quartile, above ten
+    seconds of near idle, is about one core.
+    """
+    samples = [
+        workload_store(DAY0 + 9, 9.0, 9.0),  # one core for 9 s
+        workload_store(DAY0 + 10, 3.0, 1.0),  # three cores for 1 s
+        workload_store(DAY0 + 20, 0.01, 10.0),  # 0.1% of a core for 10 s: not active
+    ]
+    (hour,) = roll_up(samples, width_s=HOUR, logical_cores=8)
+    assert hour.covered_s == 20.0 and sum(hour.cores_hist) == pytest.approx(20.0)
+    upper_quartile = cores_percentile(hour, 75)  # each sample weighing 1: about three cores
+    assert upper_quartile is not None and 0.85 <= upper_quartile <= 1.2
+    assert hour.active_s == 10.0
+
+
+def test_a_bucket_is_well_covered_from_half_its_width() -> None:
+    """R110, well_covered. Mutant caught: every bucket counted as well covered."""
+    assert well_covered(bucket(covered_s=HOUR / 2))
+    assert not well_covered(bucket(covered_s=HOUR / 2 - 1))
+    assert not well_covered(bucket(covered_s=0.75 * HOUR), minimum=0.8)
 
 
 def test_a_bucket_over_none_and_int_samples_keeps_the_missing_count() -> None:
