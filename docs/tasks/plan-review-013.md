@@ -85,3 +85,73 @@ The change: branch `plan/p0-w6a-cards`, the files `docs/PLAN.md`, `docs/tasks/P0
 > Nothing was committed or pushed. My working copy is clean at 1ddbaa2; I read the files from scratch copies under /tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/2d40f986-cca0-4aa7-86c0-502d24a94a79/scratchpad/br and /tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/2d40f986-cca0-4aa7-86c0-502d24a94a79/scratchpad/main.
 
 **After round 1 (2026-12-02 17:06, lead session 7).** The lead checked the five defects on the branch and found each to hold; the same plan writer applies them. Defect 3 overturns an answer of the lead's: the sampler's gap branch is not left as it is; it gives None for a current CPU reading of None, as it already does for I/O, and the gap rule itself stays with P2-W1-T2. The reviewer's advice on the size of P0-W6a-T3 is passed on too. Defect 6 is the lead's own record and is corrected in `docs/STATUS.md` in the commit that saves this note, with PD-009's reason (defect 4) and PD-008's list of paths.
+
+## Round 2
+
+- Reviewer agent id: a347a7f59d7ad302c
+- Date: 2026-12-02
+- Branch tip read: `ca5bb5f31b4f80fe1b19aac01be66e427878b801`
+- Verdict: CHANGES
+- Reply (word for word):
+
+> CHANGES
+>
+> The five defects on the branch from round 1 are all corrected. Reading round 2 turned up two new defects on the branch (1 and 2), plus one fix the lead must make in its own record before dispatch (3).
+>
+> 1. docs/PLAN.md:243, :250, :252, :253, :255 and :258 (section 3.2, "Where each component is built"). The Tasks column does not list P0-W6a-T1. Section 3.2's own rule (:239) says: "The Tasks column is generated from the Advances lines of the builder cards: a task is listed against every component number its Advances line names". docs/tasks/P0-W6a-T1.md:24 names components 01, 07, 09, 10, 12 and 15. This is the same kind of defect as round 1's defect 2 (the holders listed for C7). The two earlier unplanned tasks, P0-W3-T4 and P0-W5-T3, name no component number, so this has not come up before. Fix: add P0-W6a-T1 to those six rows. No choice and no gate changes.
+> 2. docs/PLAN.md:1524, the new 4.2 row for `scripts/mutation_check.py`, disagrees with :627 and :1644. The row states a rule: "A task that changes a line a mutant's `find` text names must own the script". It then names "P2-W1-T2's rewrite of the gap test" as "the next known case". But P2-W1-T2 does not own the script: its plan entry (:627) and its 4.4 line (:1644) leave it out, and the row's "Held by" column lists only P0-W6-T1 and P0-W6a-T1.
+>    - Evidence that P2-W1-T2 will hit the rule: the R110 mutant's find text `elapsed > self._gap_after_s or ` is at mutation_check.py:80 and points at sampler.py:81. P2-W1-T2's Work (:629) replaces that test ("a tick is a gap past 3 times that plus 2 s"), and I6 (02-rulings.md:147) says "R38 then removes the gap branch".
+>    - Fix: add `scripts/mutation_check.py` to P2-W1-T2's Owns at :627 and :1644, and to the row's third column. No other P2-W1 task owns it. Or reword the row so that P2-W1-T2's card must take the path by a plan change. As written, the plan says both that P2-W1-T2 must own the script and that it does not.
+> 3. docs/STATUS.md on origin/main. This is the lead's record, not on the branch; correct it before dispatch.
+>    - :59 and :662 still size P0-W6a-T3 "L, about 370 to 530". The card now says past L at the upper end, about 500 to 630, with up to about 850 passing check 5.
+>    - PD-009 (:652) names only P0-W6a-T2 as past L.
+>    - Plan 3.1's third case (PLAN.md:227) and prompt 8.1 need the task's section 10 row to size it past L and say why, under a planning defect that the plan reviewer has read. As things stand, P0-W6a-T3 has neither, and PLAN.md:227 now names "P0-W6a-T3, PD-009".
+>    - Smaller: :57 and :660 give P0-W6a-T1 "about 340 to 500"; the card now says 350 to 520 (line 13).
+>
+> Checklist
+>
+> 1. The five branch defects (diff c862dec..ca5bb5f):
+>    - (1) Corrected.
+>      - Rows: I computed every path that more than one Owns line names, from plan 4.4 plus the section 10 Owns of P0-W3-T4 and P0-W5-T3. That gives 73 paths. Each has a 4.2 row whose holders equal the computed set, except three that older folder rows cover (`docs/gates/P2/owner/`, `docs/gates/P5/owner/`, `tests/fixtures/recorded/`).
+>      - Holders of the seven new rows, checked:
+>        - `restricted_share.py` and `test_probe_step1.py`: P0-W1-T2 (:1584) and P0-W6a-T1 (:1618).
+>        - `mutation_check.py`: P0-W6-T1 (:1612) and P0-W6a-T1.
+>        - `owner_summary.py` and its test: P0-W3-T4 (STATUS :658) and P0-W6a-T2 (:1619).
+>        - `step1-procedure.md`: P0-W1-T2 and P0-W3-T4.
+>        - `tests/test_project.py`: P0-W1-T1 (:1583) and P0-W5-T3 (STATUS :659). Adding this row is right.
+>      - The row for `mutation_check.py` states the script's rule truly:
+>        - `text.count(find) != 1` gives `return 1` (mutation_check.py:437-440), before the counts are printed (:457-460).
+>        - There are 46 mutants: 1 control, 11 P0, so 34 R110.
+>        - No file under `tests/` or `.github/` names the script (grep finds nothing).
+>      - Its reference to P2-W1-T2 is defect 2.
+>    - (2) Corrected. C7 (:2022) and C9 (:2024) changed only in their last column. Adding P0-W6a-T2 and P0-W6a-T3 to plan 3.1's third case (:227) is allowed: the brackets name the tasks of that case, as "P0-W3-T4, PD-005" does. It is true for P0-W6a-T2 (card :13, STATUS :58 and :661, PD-009). For P0-W6a-T3 it is true only once defect 3 is fixed.
+>    - (3) Corrected.
+>      - Goal :20, Provides :83, Work 2 :98, Tests first :121 and :132, Rules :158 and Questions :165 all say the same thing, and the word "non-gap" no longer appears (grep count 0).
+>      - The new test fails at the base:
+>        - `snap(1040, …)` sets the monotonic clock to 1040 (builders.py `snap`). 40 is more than `gap_after_s` 30 (sampler.py:62, :81), so the batch is a gap.
+>        - sampler.py:116-117 returns 0.0 for pids 2 and 3, where the test expects None. Pid 1's 0.0 and `capped_deltas` 0 hold at the base and after the change.
+>      - The existing test_sampler.py:40-47 has readings on both sides, so it is unchanged.
+>      - Agrees with I16 (02-rulings.md:160, no gap exception) and R57 (lines 120-121 kept for the control mutant and the R57 mutant).
+>      - Agrees with R38, I1 and I6: the gap rule for a process with a reading stays with P2-W1-T2, and I6's later shared delta path gives None anyway.
+>      - No sampler find text is on line 117 (the finds are at mutation_check.py:66, :74, :80, :281-282 and :290).
+>    - (4) Corrected. P0-W6a-T2.md:13 and :160, and PD-009 at STATUS :652, give the same reason. "Two waves past its plan, the limit" is true: stop rule 9 (prompt:63) fires at "more than two waves beyond its plan".
+>    - (5) Corrected. P0-W6a-T3.md:62 says VS Code and Claude Code are started normally, never as administrator, and says why. The test row at :112 checks the text between the `## 2.` and `## 3.` headings for `VS Code`, `Claude Code`, `started normally` and `administrator`. Rules :138 agree.
+> 2. Size of P0-W6a-T3: I accept it.
+>    - The arithmetic holds: procedure 200 to 280 plus tests 300 to 350 is 500 to 630, and 850 is about a third above 630. This is round 1's advice applied.
+>    - The reason is true for this task: the procedure is one file, and in one wave a path has one owner (4.1 rule 1), so any split puts a second task on it a wave later.
+>    - PD-009 as it stands is not enough. The lead must add P0-W6a-T3 to PD-009 and size its section 10 row past L before dispatch (defect 3).
+>    - If those cells give the card's Size-row reason in substance, I have read and accept it here, and the lead may record it as read in plan review 013 round 2. Any other wording needs another read.
+>    - P0-W6a-T1 at 350 to 520 is under 600 and needs no exception.
+> 3. CQ-33 and CQ-34: no card change is needed. Card :148 says "The card is written for each default". The defaults at :150-151 are the answers recorded in STATUS 7.3 (:281-282, "the default"). That is exactly prompt 5.2 step 2's "When the answer is the default, the card already says it".
+> 4. Scope, owners and merge:
+>    - ca5bb5f touches only PLAN.md and the three new cards. What a builder builds changes in two places only: the gap sentence and the new test of P0-W6a-T1, and the step-2 sentence and test assertion of P0-W6a-T3.
+>    - Each Owns list equals its 4.4 line (P0-W6a-T1 16 = 16, P0-W6a-T2 2 = 2, P0-W6a-T3 2 = 2). That is 20 paths, all different, and `probes-procedure.md` sits beside the owner folder `probes/`, not under it.
+>    - `git diff origin/main...origin/plan/p0-w6a-cards` touches only the five expected paths. The merge base is 1eb8f70.
+>      - Since then the branch changed docs/PLAN.md, docs/tasks/P0-O2.md and docs/tasks/P0-W6a-T1.md, T2.md and T3.md.
+>      - origin/main changed docs/14-baseline-modules.md, docs/STATUS.md, docs/tasks/P0-W6-record-review.md and docs/tasks/plan-review-013.md.
+>      - The two lists share no file, so the branch merges without conflict. I did not run `git merge-tree`.
+>    - For the rest of round 1's checklist (the cards against the template, the fixed rules for P0-W6a-T2 and P0-W6a-T3, PD-008, the other plan changes and P0-O2's two changed places), I rely on round 1.
+>
+> Nothing was committed or pushed, and my working copy is clean. I read the files from scratch copies under /tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/2d40f986-cca0-4aa7-86c0-502d24a94a79/scratchpad/r2 (subfolders br at ca5bb5f, main at 08241bf, base at 1eb8f70).
+
+**After round 2 (2026-12-02 17:15, lead session 7).** The five defects of round 1 are corrected. The two new ones are both in `docs/PLAN.md` and the same writer applies them: P0-W6a-T1 is added to the six component rows of section 3.2, and `scripts/mutation_check.py` is added to the Owns of P2-W1-T2, the next task that changes a line one of its mutants names. Defect 3 is the lead's record: in the commit that saves this note, PD-009 and section 10 size P0-W6a-T3 past L with the card's reason, and the sizes of P0-W6a-T1 and P0-W6a-T3 in sections 3.1 and 10 are brought to the cards'. This is a plan review, not a task review, so the two-round limit of prompt 8.1 does not hold a task; the lead asks a fresh plan reviewer for round 3, as session 6 did in plan review 005.
