@@ -251,6 +251,73 @@ def test_gpu_load_sums_per_engine_type() -> None:
     assert (by_name[UNATTRIBUTED].gpu_engine_busy_s, by_name[UNATTRIBUTED].gpu_missing) == (None, 1)
 
 
+def test_priority_decides_between_rules_and_a_kernel_group_beats_every_rule() -> None:
+    """R110, rule priority and kernel-group precedence. Mutants caught: priority ignored, so
+    file order wins; a rule that matches beating the process's kernel-group membership.
+
+    Of two rules that both match, the higher priority wins wherever it sits in the file, and
+    file order breaks a tie. A process in a tagged kernel group takes the group's workload even
+    when the highest rule matches it.
+    """
+    rules = RuleSet(
+        rule=(
+            Rule(workload="first-low", exe=("tool",), priority=1),
+            Rule(workload="tie-first", exe=("cc",), priority=5),
+            Rule(workload="tie-second", exe=("cc",), priority=5),
+            Rule(workload="last-high", exe=("tool",), priority=9),
+        )
+    )
+    assert [rule.workload for rule in rules.ordered()] == [
+        "last-high",
+        "tie-first",
+        "tie-second",
+        "first-low",
+    ]
+    processes = [sample(10, "tool"), sample(11, "cc"), sample(12, "tool")]
+    assignment = Attributor(rules).assign(processes, {processes[2].key: "agent:run"})
+    assert names(assignment) == {10: "last-high", 11: "tie-first", 12: "agent:run"}
+    assert assignment[processes[2].key].reason == "kernel group"
+
+
+def test_a_rule_with_a_cmdline_pattern_matches_only_that_command_line() -> None:
+    """R110, the cmdline condition. Mutant caught: a rule's cmdline condition ignored.
+
+    The pattern is searched in the arguments joined by spaces. A process whose command line
+    does not match, or was not read, does not match the rule.
+    """
+    rule = Rule(workload="django", exe=("python*",), cmdline=r"manage\.py runserver")
+    rules = RuleSet(rule=(rule,))
+    processes = [
+        sample(10, "python3", cmdline=("python3", "manage.py", "runserver", "8000")),
+        sample(11, "python3", cmdline=("python3", "manage.py", "migrate")),
+        sample(12, "python3", cmdline=None),
+    ]
+    assert names(Attributor(rules).assign(processes)) == {
+        10: "django",
+        11: UNATTRIBUTED,
+        12: UNATTRIBUTED,
+    }
+    assert [rule.matches(process) for process in processes] == [True, False, False]
+
+
+def test_a_workload_total_sums_memory_io_and_cpu_over_its_processes() -> None:
+    """R110, aggregate sums. Mutants caught: workload memory not summed (the last process's
+    figure kept); the bytes read dropped from the workload total."""
+    members = [
+        sample(10, "game", cpu_s=0.25, memory_bytes=3 * MB, io_read_bytes=700, io_write_bytes=70),
+        sample(11, "game", cpu_s=0.5, memory_bytes=5 * MB, io_read_bytes=300, io_write_bytes=30),
+        sample(12, "game", cpu_s=0.125, memory_bytes=MB, io_read_bytes=0, io_write_bytes=0),
+    ]
+    rules = RuleSet(rule=(Rule(workload="game", exe=("game",)),))
+    (total,) = aggregate(
+        batch(1001.0, 1.0, processes=tuple(members)), Attributor(rules).assign(members)
+    )
+    assert total.workload == "game" and total.processes == 3
+    assert total.cpu_s == pytest.approx(0.875)
+    assert total.memory_bytes == 9 * MB
+    assert (total.io_read_bytes, total.io_write_bytes, total.io_missing) == (1000, 100, 0)
+
+
 def test_restricted_is_polled_with_partial_marks_and_memory_unavailable() -> None:
     """R65 and I7 (a): the source names the CPU path; each figure carries its own mark."""
     readings = [(0.25, None, None), (None, None, None), (0.5, 4096, 512)]  # CPU, read, written

@@ -34,3 +34,29 @@ def test_choose_tier_answers_raw_or_hour() -> None:
         start=DAY0 - 600, end=DAY0, now=DAY0, raw_covered_from=float("inf")
     )
     assert nothing_on_disk.tier is Tier.HOUR
+
+
+def test_a_window_of_max_points_steps_is_not_merged_and_one_step_more_is() -> None:
+    """R110, choose_tier. Mutants caught: a window of exactly max_points steps merged; the
+    merged step rounded down, which leaves more points than max_points.
+
+    Each merged step is a whole number of the tier's own steps.
+    """
+    covered_from = DAY0 - 30 * HOUR
+
+    def choice(span: float, max_points: int = 2000) -> TierChoice:
+        return choose_tier(
+            start=DAY0 - span,
+            end=DAY0,
+            now=DAY0,
+            raw_covered_from=covered_from,
+            max_points=max_points,
+        )
+
+    exact = choice(2000)
+    assert (exact.tier, exact.step_s, "merged" in exact.reason) == (Tier.RAW, 1.0, False)
+    over = choice(2001)
+    assert (over.tier, over.step_s, "merged" in over.reason) == (Tier.RAW, 2.0, True)
+    for span, max_points in ((2999, 1000), (7 * HOUR, 2000), (20 * HOUR, 500)):
+        merged = choice(span, max_points)
+        assert span / merged.step_s <= max_points < span / (merged.step_s - 1), (span, max_points)

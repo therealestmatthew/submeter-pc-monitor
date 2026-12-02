@@ -89,6 +89,22 @@ def test_a_delta_above_interval_times_cores_is_capped_and_counted() -> None:
     assert batch.capped_deltas == 1
 
 
+def test_io_is_credited_as_the_delta_of_the_running_totals() -> None:
+    """R110, sampler I/O delta. Mutant caught: I/O reported as the running total, not the delta.
+
+    A total that goes down (a counter the system reset) credits 0, never a negative figure.
+    """
+    sampler = Sampler()
+    sampler.ingest(snap(1000, [proc(1, 1.0, io_read_bytes=10_000, io_write_bytes=4_000)]))
+    batch = sampler.ingest(snap(1001, [proc(1, 1.5, io_read_bytes=10_600, io_write_bytes=4_250)]))
+    assert batch is not None
+    (sample,) = batch.processes
+    assert (sample.io_read_bytes, sample.io_write_bytes) == (600, 250)
+    reset = sampler.ingest(snap(1002, [proc(1, 2.0, io_read_bytes=100, io_write_bytes=4_250)]))
+    assert reset is not None
+    assert (reset.processes[0].io_read_bytes, reset.processes[0].io_write_bytes) == (0, 0)
+
+
 def test_optional_process_fields_reach_the_process_sample_but_not_the_gpu_counter() -> None:
     """PD-006: the GPU field is cumulative on the counters and an interval's on the sample."""
     fields: dict[str, object] = {
