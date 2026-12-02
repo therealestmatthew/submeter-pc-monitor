@@ -21,7 +21,6 @@ from pathlib import Path
 from typing import Final
 
 from submeter.core.models import (
-    AccountingSource,
     ProcessKey,
     ProcessSample,
     SampleBatch,
@@ -43,9 +42,10 @@ CREATE TABLE IF NOT EXISTS process (
     PRIMARY KEY (pid, started)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS workload_raw (
     ts REAL NOT NULL, workload TEXT NOT NULL, source TEXT NOT NULL, interval_s REAL NOT NULL,
-    cpu_s REAL NOT NULL, memory_bytes INTEGER NOT NULL, io_read_bytes INTEGER NOT NULL,
-    io_write_bytes INTEGER NOT NULL, processes INTEGER NOT NULL, started INTEGER NOT NULL,
-    PRIMARY KEY (ts, workload)) WITHOUT ROWID;
+    cpu_s REAL NOT NULL, memory_bytes INTEGER, io_read_bytes INTEGER, io_write_bytes INTEGER,
+    processes INTEGER NOT NULL, started INTEGER NOT NULL, memory_total_unit_bytes INTEGER,
+    memory_total_unit_age_s REAL, cpu_missing INTEGER, io_missing INTEGER,
+    memory_missing INTEGER, PRIMARY KEY (ts, workload)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS process_raw (
     ts REAL NOT NULL, pid INTEGER NOT NULL, started INTEGER NOT NULL, cpu_s REAL NOT NULL,
     memory_bytes INTEGER NOT NULL, threads INTEGER, keyframe INTEGER NOT NULL,
@@ -55,6 +55,25 @@ CREATE TABLE IF NOT EXISTS system_raw (
     cpu_busy_s REAL NOT NULL, memory_available_bytes INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS gap (start REAL NOT NULL, end REAL NOT NULL, reason TEXT NOT NULL);
 """
+# The workload_raw columns, in the order write() gives them; ts holds WorkloadSample.taken_at.
+# A NULL figure is unavailable (I15); a *_missing column counts the processes without it.
+_WORKLOAD_COLUMNS: Final = (
+    "ts",
+    "interval_s",
+    "workload",
+    "source",
+    "cpu_s",
+    "memory_bytes",
+    "io_read_bytes",
+    "io_write_bytes",
+    "processes",
+    "started",
+    "memory_total_unit_bytes",
+    "memory_total_unit_age_s",
+    "cpu_missing",
+    "io_missing",
+    "memory_missing",
+)
 
 
 def _storable(text: str) -> str:
@@ -136,19 +155,25 @@ class RawFile:
                 ),
             )
             self._db.executemany(
-                "INSERT OR REPLACE INTO workload_raw VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                f"INSERT OR REPLACE INTO workload_raw ({', '.join(_WORKLOAD_COLUMNS)})"
+                f" VALUES ({', '.join('?' * len(_WORKLOAD_COLUMNS))})",
                 [
                     (
                         w.taken_at,
+                        w.interval_s,
                         _storable(w.workload),
                         w.source.value,
-                        w.interval_s,
                         w.cpu_s,
                         w.memory_bytes,
                         w.io_read_bytes,
                         w.io_write_bytes,
                         w.processes,
                         w.started,
+                        w.memory_total_unit_bytes,
+                        w.memory_total_unit_age_s,
+                        w.cpu_missing,
+                        w.io_missing,
+                        w.memory_missing,
                     )
                     for w in workloads
                 ],
@@ -157,7 +182,9 @@ class RawFile:
                 key = sample.key
                 if key not in self._memory:
                     self._register(sample, workload_of.get(key, "unattributed"), batch.taken_at)
-                pending = self._pending.get(key, 0.0) + sample.cpu_s
+                pending = self._pending.get(key, 0.0)
+                if sample.cpu_s is not None:  # an interval with no CPU reading carries nothing
+                    pending += sample.cpu_s
                 waited = self._waited.get(key, 0.0) + batch.interval_s
                 last = self._memory.get(key)
                 moved = last is None or abs(sample.memory_bytes - last) >= self._memory_step
@@ -259,26 +286,12 @@ class RawFile:
         """The workload rows with start <= ts < end, read without opening the file for writing."""
         with closing(open_read_only(path)) as db:
             rows = db.execute(
-                "SELECT ts, interval_s, workload, source, cpu_s, memory_bytes, io_read_bytes,"
-                " io_write_bytes, processes, started FROM workload_raw"
+                f"SELECT {', '.join(_WORKLOAD_COLUMNS)} FROM workload_raw"
                 " WHERE ts >= ? AND ts < ? ORDER BY ts, workload",
                 (start, end),
             ).fetchall()
-        return [
-            WorkloadSample(
-                taken_at=row[0],
-                interval_s=row[1],
-                workload=row[2],
-                source=AccountingSource(row[3]),
-                cpu_s=row[4],
-                memory_bytes=row[5],
-                io_read_bytes=row[6],
-                io_write_bytes=row[7],
-                processes=row[8],
-                started=row[9],
-            )
-            for row in rows
-        ]
+        fields = ("taken_at", *_WORKLOAD_COLUMNS[1:])  # NULL comes back as None: unavailable
+        return [WorkloadSample.model_validate(dict(zip(fields, row, strict=True))) for row in rows]
 
     def process_cpu_total(self) -> float:
         row = self._db.execute("SELECT COALESCE(SUM(cpu_s), 0) FROM process_raw").fetchone()

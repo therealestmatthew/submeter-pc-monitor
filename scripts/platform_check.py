@@ -119,9 +119,15 @@ def check_reconciliation() -> None:
     last = provider.snapshot()
     batch = sampler.ingest(last)
     assert batch is not None
-    # A CPU reading of None on either side gives no delta: such a process is skipped (R57).
+    # A CPU reading of None on either side gives no delta: such a process is skipped (R57), as
+    # is a sample whose CPU is None, unavailable rather than 0 (I16).
     no_cpu = {p.key for p in (*first.processes, *last.processes) if p.cpu_s is None}
-    used = sum(sample.cpu_s for sample in batch.processes if sample.key not in no_cpu)
+    no_cpu |= {sample.key for sample in batch.processes if sample.cpu_s is None}
+    used = sum(
+        sample.cpu_s
+        for sample in batch.processes
+        if sample.key not in no_cpu and sample.cpu_s is not None
+    )
     record(
         "process CPU within busy time",
         "PASS" if used <= batch.cpu_busy_s * 1.05 else "FAIL",

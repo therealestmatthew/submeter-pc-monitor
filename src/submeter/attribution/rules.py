@@ -20,7 +20,7 @@ import fnmatch
 import re
 import tomllib
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Final
@@ -221,14 +221,89 @@ class Attributor:
         return None
 
 
+def _plus(total: int | None, reading: int | None) -> int | None:
+    """A sum over the readings given so far: None until one is given, never None taken as 0."""
+    if reading is None:
+        return total
+    return reading if total is None else total + reading
+
+
 @dataclass(slots=True)
 class _Total:
+    """One workload's sums over its polled processes, each kept apart from its missing count."""
+
     cpu_s: float = 0.0
-    memory_bytes: int = 0
-    io_read_bytes: int = 0
-    io_write_bytes: int = 0
+    cpu_missing: int = 0
+    memory_bytes: int | None = None
+    io_read_bytes: int | None = None
+    io_write_bytes: int | None = None
+    io_missing: int = 0
+    total_unit_bytes: int | None = None
+    total_unit_read_at: list[float | None] = field(default_factory=list)
+    gpu_busy_s: dict[str, float] | None = None
+    gpu_missing: int = 0
     processes: int = 0
     started: int = 0
+
+    def add(self, process: ProcessSample) -> None:
+        if process.cpu_s is None:
+            self.cpu_missing += 1
+        else:
+            self.cpu_s += process.cpu_s
+        self.memory_bytes = _plus(self.memory_bytes, process.memory_bytes)
+        self.io_read_bytes = _plus(self.io_read_bytes, process.io_read_bytes)
+        self.io_write_bytes = _plus(self.io_write_bytes, process.io_write_bytes)
+        self.io_missing += process.io_read_bytes is None or process.io_write_bytes is None
+        if process.memory_total_unit_bytes is not None:
+            self.total_unit_bytes = _plus(self.total_unit_bytes, process.memory_total_unit_bytes)
+            self.total_unit_read_at.append(process.memory_total_unit_read_at)
+        if process.gpu_engine_busy_s is None:
+            self.gpu_missing += 1
+        else:
+            if self.gpu_busy_s is None:
+                self.gpu_busy_s = {}
+            engines = self.gpu_busy_s
+            for engine, busy_s in process.gpu_engine_busy_s:
+                engines[engine] = engines.get(engine, 0.0) + busy_s
+        self.processes += 1
+        self.started += process.first_seen
+
+    def use_group(self, group: GroupTotals) -> None:
+        """Take the kernel group's CPU, I/O and process count, which include the processes
+        polling missed. I/O the group cannot report is unavailable, not the polled sum (R61).
+        Memory stays the sum over the members polling saw; the members it did not see are
+        counted as missing the total unit (I26)."""
+        seen = self.processes
+        self.cpu_s, self.cpu_missing, self.processes = group.cpu_s, 0, group.processes
+        self.io_read_bytes, self.io_write_bytes = group.io_read_bytes, group.io_write_bytes
+        unread = group.io_read_bytes is None or group.io_write_bytes is None
+        self.io_missing = group.processes if unread else 0
+        self.gpu_missing += max(0, group.processes - seen)
+
+    def sample(self, batch: SampleBatch, workload: str, source: AccountingSource) -> WorkloadSample:
+        read = len(self.total_unit_read_at)
+        stamps = [stamp for stamp in self.total_unit_read_at if stamp is not None]
+        age = batch.taken_at - min(stamps) if stamps and len(stamps) == read else None
+        gpu = None if self.gpu_busy_s is None else tuple(sorted(self.gpu_busy_s.items()))
+        return WorkloadSample(
+            taken_at=batch.taken_at,
+            interval_s=batch.interval_s,
+            workload=workload,
+            source=source,
+            cpu_s=self.cpu_s,
+            memory_bytes=self.memory_bytes,
+            io_read_bytes=self.io_read_bytes,
+            io_write_bytes=self.io_write_bytes,
+            processes=self.processes,
+            started=self.started,
+            memory_total_unit_bytes=self.total_unit_bytes,
+            memory_total_unit_age_s=age,
+            gpu_engine_busy_s=gpu,
+            io_missing=self.io_missing,
+            memory_missing=max(0, self.processes - read),
+            gpu_missing=self.gpu_missing,
+            cpu_missing=self.cpu_missing,
+        )
 
 
 def aggregate(
@@ -239,47 +314,22 @@ def aggregate(
 ) -> tuple[WorkloadSample, ...]:
     """Total a batch per workload, largest CPU user first.
 
-    A tagged workload reports its kernel group's CPU, I/O and process count in place of its
-    polled sum, because the group's figures include the processes that polling missed.
+    Each figure follows I15: the sum over the processes that gave a reading, with the count of
+    those that did not; None when none did, never 0. A tagged workload reports its kernel
+    group's CPU, I/O and process count in place of its polled sum, because the group's figures
+    include the processes that polling missed. source names the path that measured the CPU
+    time (I7 (a)): kernel for a tagged group, polled otherwise, Restricted included (R65).
     """
     totals: dict[str, _Total] = {}
     for process in batch.processes:
-        total = totals.setdefault(assignment[process.key].workload, _Total())
-        total.cpu_s += process.cpu_s
-        total.memory_bytes += process.memory_bytes
-        total.io_read_bytes += process.io_read_bytes or 0
-        total.io_write_bytes += process.io_write_bytes or 0
-        total.processes += 1
-        total.started += process.first_seen
+        totals.setdefault(assignment[process.key].workload, _Total()).add(process)
     for workload, group in kernel_workloads.items():
-        total = totals.setdefault(workload, _Total())
-        total.cpu_s, total.processes = group.cpu_s, group.processes
-        # Unreadable group I/O keeps the polled sum. When polling saw no member, that I/O and
-        # the memory are 0 standing for unavailable, which AGENTS.md forbids, until R42 and R46
-        # (planned) let WorkloadSample say None.
-        if group.io_read_bytes is not None:
-            total.io_read_bytes = group.io_read_bytes
-        if group.io_write_bytes is not None:
-            total.io_write_bytes = group.io_write_bytes
+        totals.setdefault(workload, _Total()).use_group(group)
 
     def source(workload: str) -> AccountingSource:
-        if workload in kernel_workloads:
-            return AccountingSource.KERNEL
-        return AccountingSource.PARTIAL if workload == RESTRICTED else AccountingSource.POLLED
+        return AccountingSource.KERNEL if workload in kernel_workloads else AccountingSource.POLLED
 
     samples = (
-        WorkloadSample(
-            taken_at=batch.taken_at,
-            interval_s=batch.interval_s,
-            workload=workload,
-            source=source(workload),
-            cpu_s=total.cpu_s,
-            memory_bytes=total.memory_bytes,
-            io_read_bytes=total.io_read_bytes,
-            io_write_bytes=total.io_write_bytes,
-            processes=total.processes,
-            started=total.started,
-        )
-        for workload, total in totals.items()
+        total.sample(batch, workload, source(workload)) for workload, total in totals.items()
     )
     return tuple(sorted(samples, key=lambda sample: -sample.cpu_s))

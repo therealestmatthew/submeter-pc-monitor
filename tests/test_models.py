@@ -26,6 +26,7 @@ from submeter.core.models import (
     SampleBatch,
     Snapshot,
     Tier,
+    WorkloadSample,
 )
 
 ENGINES = (("3D", 41.5), ("Copy", 2.0), ("VideoDecode", 0.5))  # sorted by engine type
@@ -134,6 +135,7 @@ def test_workload_sample_takes_each_optional_field() -> None:
         "io_missing": 1,
         "memory_missing": 2,
         "gpu_missing": 3,
+        "cpu_missing": 4,
     }
     assert_optional(lambda **extra: workload_store(DAY0, 1.0, 2.0, **extra), values)
     assert workload_store(DAY0, 1.0, 2.0).gap is False
@@ -148,8 +150,21 @@ def test_bucket_takes_each_optional_field() -> None:
         "memory_total_unit_age_s": 30.0,
         "gpu_engine_percent_max": ENGINES,
         "gpu_engine_percent_mean": (("3D", 12.5), ("Copy", 0.5), ("VideoDecode", 0.25)),
+        "io_missing": 5,
     }
     assert_optional(bucket, values)
+
+
+def test_unavailable_is_none_on_the_figures_a_process_may_not_give() -> None:
+    """R42, R46 and I16: None, not 0, where no process gave the figure; the field is required."""
+    unread = {"io_read_bytes": None, "io_write_bytes": None, "memory_bytes": None}
+    sample = workload_store(DAY0, 1.0, 2.0, **unread)
+    assert (sample.io_read_bytes, sample.io_write_bytes, sample.memory_bytes) == (None,) * 3
+    assert process(1, None).cpu_s is None
+    gauges = {"memory_min": None, "memory_max": None, "memory_mean": None, "memory_last": None}
+    assert bucket(io_read_bytes=None, io_write_bytes=None, **gauges).io_read_bytes is None
+    for name in ("cpu_s", "io_read_bytes", "io_write_bytes", "memory_bytes"):
+        assert WorkloadSample.model_fields[name].is_required(), name
 
 
 def test_group_totals_take_each_optional_field() -> None:
