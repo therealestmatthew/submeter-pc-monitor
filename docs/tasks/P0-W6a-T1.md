@@ -172,10 +172,51 @@ New with this card: CQ-24 to CQ-26, answered by the lead on 2026-12-02 and recor
 
 ### Round 1
 
-- Reviewer agent id:
-- Date:
-- Verdict: PASS, CHANGES or BLOCKED
+- Reviewer agent id: a61169d5253d8144d
+- Date: 2026-12-02 17:54
+- Verdict: PASS
 - Reply (word for word):
+
+> PASS
+>
+> I reviewed P0-W6a-T1, round 1: branch origin/task/P0-W6a-T1, B = 6e94aec, test-only commit aad44d1, last change commit 0f3c69a, report dbcd49b. I ran everything on Linux (Ubuntu, kernel 7.0.0-43, Python 3.13.13) in my own working copy at 0f3c69a. I committed and pushed nothing, planted no fault, and `git status --short` is empty.
+>
+> 1. Ownership: passes. `git diff --name-only 6e94aec 0f3c69a` lists 16 paths, and every one is on the card's Owns line. Nothing else changed.
+>
+> 2. Tests first: passes.
+>    - The first commit is aad44d1, and `git diff --name-only 6e94aec aad44d1` lists only `tests/builders.py` and seven `tests/test_*.py` files the card owns.
+>    - CI run 46985118997 (aad44d1) failed on checks-linux and checks-windows. On both, ruff passed, and the three mypy runs found 13 errors, all in this task's test files: `tests/test_rollup.py` 128 to 150, `tests/test_models.py` 164 to 165 and `tests/test_attribution.py` 336.
+>    - pytest gave "12 failed, 293 passed, 4 skipped" on Linux and "12 failed, 294 passed, 3 skipped" on Windows, with no errors. The 12 failures are the card's 11 rows plus `test_bucket_takes_each_optional_field`, which the card says also fails at B.
+>    - CI run 46985908491 (0f3c69a) passed every step on checks-linux and checks-windows.
+>    - The runs of the commits in between (for example 46985669140 of 8399ae0) failed only on the two new `test_probe_step1.py` tests, which wait for commit 90ed31a.
+>
+> 3. Acceptance: passes.
+>    - (1) The seven named test files: "80 passed in 1.67s".
+>    - (2) The seven checks: `uv sync` ok, `ruff check` "All checks passed!", `ruff format --check` "188 files already formatted", and the three mypy runs each "Success: no issues found in 58 source files". `pytest` gave "305 passed, 4 skipped in 17.57s". CI at 0f3c69a passed every job.
+>    - (3) and (4) Shown under checks 1 and 2.
+>    - (5) `uv run python scripts/mutation_check.py` exited 0, printed no `text found` line, and ended "34 of 34 R110 mutants caught, 13 of 13 P0 mutants caught (control excluded)". The corrected cap mutant and the two new I16 mutants were each "caught". I did not rerun it at B; the report's count at B is 11 of 11, so q went up by 2.
+>    - (6) `scripts/platform_check.py` ended "7 results, 0 failed".
+>    - (7) `grep -n 'cpu_s REAL'` shows line 45 (`workload_raw`, without NOT NULL) and line 50 (`process_raw`, with NOT NULL). `SCHEMA_VERSION: Final = 1` is on line 32.
+>    - (8) There is no `or 0.0` in `sampler.py` (`grep -c` printed 0).
+>
+> 4. Rules: passes.
+>    - `pyproject.toml` and `uv.lock` are unchanged, so there is no new dependency.
+>    - The three fixed rules are not touched: no process control, no elevation, no network; `restricted_share.py` reads only its file.
+>    - Unavailable is never 0: a None reading now gives None in every branch, the gap branch included. Only a None earlier reading credits 0, as I16 and R57 say. The cap skips None.
+>    - In `aggregate`, the CPU sum starts at the first reading, and None sorts last in a stable sort (CQ-24).
+>    - In the rollup, a None sample adds nothing to `active_s` or the cores histogram, the sum uses `_plus`, and `_cpu_missing` counts as CQ-26 says. `merge` keeps None.
+>    - `top` prints `n/a`.
+>    - Records are still frozen `Record` subclasses, and `Bucket.cpu_missing` comes after `io_missing`.
+>    - Nowhere else in `src/` reads `WorkloadSample.cpu_s` or `Bucket.cpu_s`. The `COALESCE(SUM(cpu_s), 0)` at `raw.py:297` reads `process_raw` and was there at B.
+>    - The task adds no gate harness.
+>
+> 5. Line endings and size: passes. `git ls-files --eol` shows i/lf w/lf for all 16 files. `git diff --numstat` gives 421 insertions and 64 deletions, 485 changed lines, inside the card's estimate of 350 to 520 and under 600. No file is rewritten whole.
+>
+> 6. Report: passes. The commit message of dbcd49b has every heading of 3.4.1, in order, from "Report P0-W6a-T1" to "Processes stopped".
+>    - Its docs/14 lines match the change and replace text that exists in `docs/14-baseline-modules.md` at lines 156, 157, 299, 377 and 401, and they drop the RQ-44 note that nothing produces None yet.
+>    - The new line counts match the files at the tip: `models.py` 307, `sampler.py` 175, `rules.py` 343, `raw.py` 368 (unchanged), `rollup.py` 246, and `cli/` 296 lines in 6 modules.
+>
+> The mutation check's log is at /tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/2d40f986-cca0-4aa7-86c0-502d24a94a79/scratchpad/mutation.log.
 
 ### Round 2
 
