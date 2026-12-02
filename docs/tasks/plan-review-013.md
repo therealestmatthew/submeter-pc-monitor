@@ -1,0 +1,87 @@
+# Plan review 013: the cards of the inserted wave P0-W6a, with planning defects PD-008 and PD-009
+
+The change: branch `plan/p0-w6a-cards`, the files `docs/PLAN.md`, `docs/tasks/P0-O2.md` (two places) and the new cards `docs/tasks/P0-W6a-T1.md`, `P0-W6a-T2.md` and `P0-W6a-T3.md`, written by the plan writer (agent af809e2f2e58fe549) from `docs/STATUS.md` sections 9 (PD-008, PD-009) and 10 and the lead's answers CQ-24 to CQ-34. Each round's reply is copied word for word.
+
+## Round 1
+
+- Reviewer agent id: a4b2064ddee2b9755
+- Date: 2026-12-02
+- Branch tip read: `c862decc9a574a9e1259e942ea1e61c0e2ead9d2`
+- Verdict: CHANGES
+- Reply (word for word):
+
+> CHANGES
+>
+> 1. docs/PLAN.md, section 4.2 (lines 1477 to 1557). The branch adds P0-W6a-T1 to rows that already existed, but it adds no row for the five paths that now have two holders. Section 4.2's own rule (PLAN.md:1475) is: "The table lists every path that more than one card's Owns line names".
+>    - `scripts/probes/restricted_share.py` and `tests/test_probe_step1.py`: P0-W1-T2 (PLAN.md:1577) and P0-W6a-T1 (:1611).
+>    - `scripts/mutation_check.py`: P0-W6-T1 (:1605) and P0-W6a-T1.
+>    - `scripts/probes/owner_summary.py` and `tests/test_probe_owner_summary.py`: P0-W3-T4 (STATUS section 10) and P0-W6a-T2 (:1612).
+>    - `grep -n -E '^\| \`(scripts/|tests/test_probe)'` on PLAN.md finds only the rows for `platform_check.py`, `bulk_snapshot.py` and `test_probe_bulk.py`.
+>    - `mutation_check.py` most needs a row that states its rule: each mutant's text must occur exactly once in files that other tasks hold, and no test runs the script (mutation_check.py:437-441). This is the trap that put the script on P0-W6a-T1's Owns line. P2-W1-T2's plan entry (PLAN.md:629) rewrites the gap test, whose text `"elapsed > self._gap_after_s or "` is an R110 mutant's find (mutation_check.py:80).
+>    - An older omission of the same kind: `docs/review/ground-windows/step1-procedure.md` (P0-W1-T2 and P0-W3-T4) has no row either.
+>
+> 2. docs/PLAN.md:2015, choice C7, column "Tasks it shapes". It lists the holders of `core/models.py` (P0-W3-T1, P0-W4-T1, P0-W5-T1, P1-W1-T2, …) but not P0-W6a-T1, while the branch's 4.2 row (:1480), plan 5.5 and the card (line 154) make it a holder. Similarly, C9 at :2017 says "P0-W2 to P0-W6", and P0-W6a-T1 now carries R42/I16 work and R110's mutation script. Adding the task to these lists changes no choice.
+>
+> 3. docs/tasks/P0-W6a-T1.md, lines 83, 98 and 157 (the gap branch). The card limits I16 to "every non-gap batch". In a gap batch it keeps 0.0 for a process whose current reading is None, because "This 0 is not an unavailable reading stored as 0". The same branch contradicts that reason: it keeps an unreadable I/O figure as None through `_zero` (sampler.py:117: `return 0.0, _zero(now.io_read_bytes), _zero(now.io_write_bytes)`). I16 (02-rulings.md:160) makes no gap exception.
+>    - After the task, in a gap batch a workload with no CPU reading still gets `cpu_s` 0.0 with `cpu_missing` 0. That is PD-008's harm, and it can be reached now: `top` uses `Sampler()` with `gap_after_s=30.0`, and its `--seconds` goes up to 60 (top.py:21, sampler.py:62).
+>    - Leaving the gap rule itself to P2-W1-T2 does agree with R38, I6 and P2-W1-T2's entry ("a gap keeps its CPU and I/O deltas").
+>    - Fix: in the gap branch return `None if now.cpu_s is None else 0.0`, as `_zero` does for I/O, and add a test row. The gap rule is untouched, and test_sampler.py:40-47 uses readings, so it still passes. If the lead keeps the carve-out, it narrows I16 and is the owner's to accept.
+>
+> 4. The reason for keeping P0-W6a-T2 whole, as written in three places: docs/STATUS.md:651 (PD-009: "so no part can be checked alone"), docs/tasks/P0-W6a-T2.md:13 ("because the screen is one script whose parts cannot be checked alone") and :160 (CQ-32). Plan review 004, round 2, defect 6 corrected this same reason for this same script under PD-005 (STATUS.md:647): a split by item exists and gives parts that can be checked alone. Here that would be part A, the item table with the `checks/` items, the `8-marked` reader, platform check, Defender, header and choice of folder; and part B, the three probe readers. The card's own earlier sentence on line 13 gives the true reason: a split puts two tasks on the same two files in back-to-back waves and delays P0-O2 by a wave, which would also make P0 two waves past its plan, the limit of stop rule 9. State that reason in all three places.
+>
+> 5. docs/tasks/P0-W6a-T3.md, lines 59, 62 and 112. Only the PowerShell window is required to be "started normally, not Run as administrator". Two of probe 1's three files come from the VS Code terminal and Claude Code's shell, and nothing requires those to be started normally. Each shell has the rights of the program it runs in, and neither the probe nor the screen can show elevation: `grep -n -i -E 'admin|elevat|integrity' scripts/probes/job_object.py` finds only the docstring at line 36, and `0-integrity.txt` covers only the main window. An elevated VS Code on the personal PC's administrator account (STATUS 7.16 item 3) would give probe 1 `pass` from a run that is not evidence. Fix: step 2 says VS Code and Claude Code are started normally, never as administrator, and `test_nothing_runs_elevated_and_a_block_stops_the_run` checks that step 2 says so.
+>
+> 6. docs/STATUS.md, the lead's record, not on the branch; to correct at merge:
+>    - :57 and :659 give P0-W6a-T1 "about 330 to 480"; the card says 340 to 500 (line 13).
+>    - :58 says P0-W6a-T2 has "Windows-only tests on CI-W"; the card's OS row says "No new test is Windows-only".
+>    - :59 gives P0-W6a-T3 a dependency on P0-W3-T4; the card's Depends on names none.
+>    - :650, PD-008's second cell, still lists `scripts/platform_check.py` and "perhaps `bulk_snapshot.py`", and not `mutation_check.py`, against the corrected section 10 row (:659).
+>
+> Checklist
+>
+> 1. Cards against the template, STATUS section 10 and their causes: all three cards have the template's 15 headings in order; Owns, Depends on, OS, Tests first and Gate evidence agree with their rows, except the bookkeeping in defect 6.
+>    - The 16 paths of P0-W6a-T1 equal section 10's corrected row. The Owns change is right:
+>      - The cap mutant's text `            if cpu_s > limit:` must occur once (mutation_check.py:287-293, :437-441). The task also adds two mutants, so it must own the script whatever form the cap takes.
+>      - `platform_check.py` already skips None (:84, :122-130) and reads neither record.
+>      - `bulk_snapshot.py` does no arithmetic on the field: it only passes `aggregate`'s result to `RawFile.write` and counts rows (:632, :638, :647), and its CPU reads are on `ProcessCounters` (:251, :817).
+>      - `query.py` and `growth.py` contain no `cpu_s`, `Bucket` or `WorkloadSample`.
+>    - Grep of src, tests and scripts for `.cpu_s`, `Bucket`, `WorkloadSample`, `workload(`, `workload_store`, `aggregate`, `roll_up` and `workload_samples`: the only non-owned files that use them are `tests/test_psutil_provider.py` (:174-176, :187-194, :218-219: `RawFile.write` with no workloads, and an R57 batch that is still 0.0), `tests/test_probe_bulk.py` (:289, :291: `ProcessSample` with readings), `tests/test_cli.py:23` (keys only), `scripts/platform_check.py` and `scripts/probes/bulk_snapshot.py`. mypy does not check `scripts/`.
+>    - So, under strict mypy, making the two fields optional breaks only owned files: `test_attribution.py:61`, `:198`, `test_rollup.py:25` (sums), `builders.py:65-86`, `top.py:43`, `rollup.py:74`, `:79`, `:195`, and `rules.py:235-252`, `:335`. All are on the card.
+>
+> 2. Owners: none of the 20 paths of P0-W6a repeats. `probes-procedure.md` is beside `probes/`, not under it (4.1 rule 1). Each Owns line equals PLAN.md:1611-1613 path for path.
+>    - Every dependency is on origin/main: cc55a31, d56f76c, 1eb8f70, e6b2791, 5b34f5c and fd8cf91 all appear in `git log origin/main`.
+>    - P0-W6a-T3 depends only on what P0-W6a-T2's card fixes. Its tests read only the procedure and PLAN 6.2 step 4, hold the names as constants copied from T2's card and import nothing from `owner_summary.py` (Work 3, Tests first). No Acceptance step runs the script.
+>
+> 3. Rulings and rules, apart from defect 3:
+>    - The non-gap rule is exactly I16 and R57: a current None gives None (born, older or known); an earlier None followed by a reading gives 0.0.
+>    - The bucket rule matches the owner's decision (7.16 item 6): None with `cpu_missing`, and nothing added to `active_s` or `cores_hist`.
+>    - I15 (None when no member has a reading), I9 (`SCHEMA_VERSION` 1, as P0-W5-T1 did), R42 (partial marked; CQ-25), frozen records (`Bucket.cpu_missing` on a `Record`) and providers unchanged all hold.
+>    - A fourth P0 holder of `core/models.py` is allowed by plan 3.1 "Records" (PLAN.md:234, "or a P0 repair that changes record types"). The 4.2 rows the branch changed are correct; the missing rows and C7 are defects 1 and 2.
+>
+> 4. Fixed rules for T2 and T3, apart from defect 5:
+>    - The work PC makes no branch, commit or push. T3's test checks that every `git add`, `git commit`, `git push` and `git switch -c` line comes after "## 9. Personal PC only", and that the restore lines are guarded and limited to `probes`.
+>    - A request to elevate or a block by security software stops the run on either machine, stated in the opening and in the work-PC ending, as in P0-O1 Work 5 and 9.
+>    - Probe 2 is `unavailable` unless the file holds `running as: a standard user` and nothing marked "not evidence" (bulk_snapshot.py:923-927, 1027, 1078). `IsUserAnAdmin` (:373) is False for an unelevated administrator, so the personal PC's runs count.
+>    - Probe 3 with problem lines is `unavailable`, and rule 1 makes a missing or unfinished file `unavailable`.
+>
+> 5. Sizes:
+>    - P0-W6a-T1, 340 to 500: accepted. Its parts add up, and the P0 tasks re-sized before P0-W5 finished at or under the top of their estimates (556 against 750, 620 against 700, 844 against 850, 1473 against 1450).
+>    - P0-W6a-T3, 370 to 530: possible, but the test half looks low by the card's own comparison. P0-W3-T4's two procedure tests and helpers took about 100 lines (test_probe_owner_summary.py:606-708); seven tests at that rate are about 300 to 350 lines, which could take the total near 600. This is advice, not a defect: a check-5 figure under PD-009 now would avoid a BLOCKED review on size.
+>    - P0-W6a-T2: keeping it whole is accepted, for the reason in defect 4. The 1,250 figure is 950 plus about a third, the rule used for the re-sized tasks, and is not higher than it needs to be.
+>
+> 6. PD-008 is true. The only I16 in the plan is P0-W5-T1's (PLAN.md:430, :433, "`WorkloadSample.cpu_s` stays `float`"); P0-W5-T1 does not own the sampler (:1600); the sampler never gives None (sampler.py:119, :125); and `_Total.cpu_s` starts at 0.0 (rules.py:235). Its correction is within the rules: a wave of its own (plan 5.5), named P0-W6a (prompt 5.2 step 3), with no P0-W1a run (STATUS section 4), so P0 has 7 waves, inside stop rule 9 (prompt:63).
+>    - PD-009 is true about the gap (P0-O2 Work 8 at 1eb8f70 said only "Show the summary screen"), except for its stated reason (defect 4).
+>    - I have now read both defects.
+>
+> 7. The plan changes (3.1 Owner tasks, the 3.4 heading, 4.4, the 5.3 note, 5.5, 10.1 and 10.2) are true and agree with each other: 15 planned tasks plus 5 unplanned make 20, and the 7 waves are inside 10.3 item 9. No gate number or decision of 5.6 changes, and no choice of 5.7 changes (only C7's list, defect 2). Searching for "after P0-W6" finds no stale place left.
+>    - P0-O2's two changed places, the Wave row and Work step 8, add the command and name the procedure. Its item table, its words and its Acceptance are unchanged, so it measures what it measured. The screen's added `unavailable` follows `AGENTS.md`.
+>
+> 8. CQ-33 (a PowerShell one-liner beside the bash form) and CQ-34 (`probes-start.txt` saved) contradict nothing. P0-O2's Work has probe 1 run from Claude Code's shell on the work PC, and its Acceptance 5 and plan 3.4 list the required files without forbidding others. `probes-start.txt` holds only a timestamp and is saved through `Run`.
+>
+> 9. Merge: `git merge-tree --write-tree` was blocked by the hook in this session. Evidence instead: the merge base is 1eb8f70. Since then origin/main has changed only `docs/14-baseline-modules.md`, `docs/STATUS.md` and `docs/tasks/P0-W6-record-review.md`, and the branch only `docs/PLAN.md`, `docs/tasks/P0-O2.md` and the three new cards (`git diff --name-only` on each side). The sets are disjoint, so no conflict is possible. `git diff origin/main...origin/plan/p0-w6a-cards` touches only the five expected files.
+>
+> Note for the lead's next report to the owner (not a defect): the owner's choice in 7.16 item 5 was put as "one extra small build wave of about 200 to 300 lines". It is still one wave, but now three tasks of roughly 1,360 to 1,980 lines.
+>
+> Nothing was committed or pushed. My working copy is clean at 1ddbaa2; I read the files from scratch copies under /tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/2d40f986-cca0-4aa7-86c0-502d24a94a79/scratchpad/br and /tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/2d40f986-cca0-4aa7-86c0-502d24a94a79/scratchpad/main.
+
+**After round 1 (2026-12-02 17:06, lead session 7).** The lead checked the five defects on the branch and found each to hold; the same plan writer applies them. Defect 3 overturns an answer of the lead's: the sampler's gap branch is not left as it is; it gives None for a current CPU reading of None, as it already does for I/O, and the gap rule itself stays with P2-W1-T2. The reviewer's advice on the size of P0-W6a-T3 is passed on too. Defect 6 is the lead's own record and is corrected in `docs/STATUS.md` in the commit that saves this note, with PD-009's reason (defect 4) and PD-008's list of paths.
