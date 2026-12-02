@@ -8,7 +8,17 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from builders import DAY0, HOUR, batch, proc, process, snap, workload, workload_store
+from builders import (
+    DAY0,
+    HOUR,
+    batch,
+    cpu_total,
+    proc,
+    process,
+    snap,
+    workload,
+    workload_store,
+)
 
 from submeter.collector.sampler import Sampler
 from submeter.store.files import FileMap
@@ -32,10 +42,10 @@ def test_raw_file_keeps_sums_exact_and_secrets_out(tmp_path: Path) -> None:
             )
         )
         assert batch is not None
-        total += sum(sample.cpu_s for sample in batch.processes)
+        total += cpu_total(batch.processes)
         raw.write(
             batch,
-            [workload(batch.taken_at, sum(s.cpu_s for s in batch.processes))],
+            [workload(batch.taken_at, cpu_total(batch.processes))],
             {},
             keyframe=tick == 1,
         )

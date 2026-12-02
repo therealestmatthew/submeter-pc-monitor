@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import psutil
 import pytest
-from builders import DAY0, HOUR, MB, batch, fake_process, names, proc, sample, snap
+from builders import DAY0, HOUR, MB, batch, cpu_total, fake_process, names, proc, sample, snap
 
 from submeter.attribution.rules import (
     RESTRICTED,
@@ -59,7 +59,7 @@ def test_attribution_order_inheritance_and_conservation() -> None:
     totals = aggregate(batch, assignment, kernel_workloads={"agent:refactor": group})
     polled = [total for total in totals if total.workload != "agent:refactor"]
     assert sum(total.cpu_s for total in polled) == pytest.approx(
-        sum(sample.cpu_s for sample in batch.processes if sample.key.pid != 15)
+        cpu_total(sample for sample in batch.processes if sample.key.pid != 15)
     )
     tagged_total = next(total for total in totals if total.workload == "agent:refactor")
     assert (tagged_total.cpu_s, tagged_total.source.value) == (0.9, "kernel")  # polled sum 0.6

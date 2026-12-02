@@ -156,7 +156,11 @@ class Snapshot(Record):
 
 
 class ProcessSample(Record):
-    """What one process did during one interval. cpu_s and the I/O fields are deltas."""
+    """What one process did during one interval. cpu_s and the I/O fields are deltas.
+
+    memory_bytes is the growth unit: private bytes on Windows, RSS plus swap on Linux. The
+    total unit, USS or PSS, is a separate figure with the time it was read.
+    """
 
     key: ProcessKey
     parent_pid: int | None
@@ -164,7 +168,7 @@ class ProcessSample(Record):
     name: str = ""
     cmdline: tuple[str, ...] | None = Field(repr=False)
     cwd: str | None = Field(repr=False)
-    cpu_s: float
+    cpu_s: float | None  # None: no CPU reading this interval, counted as missing (I16)
     io_read_bytes: int | None
     io_write_bytes: int | None
     memory_bytes: int
@@ -205,8 +209,13 @@ class SampleBatch(Record):
 class WorkloadSample(Record):
     """One workload's totals for one interval, ready to store.
 
-    A *_missing count is the number of the workload's processes with no reading of that figure,
-    so a sum over the rest is partial.
+    Each figure is the sum over the workload's processes that gave a reading: a full sum when
+    all did, a partial sum when only some did, and None (unavailable) when none did (I15). A
+    *_missing count is the number of the workload's processes with no reading of that figure,
+    so a sum over the rest is partial when it is above 0. source names the path that measured
+    the CPU time (I7 (a)); the partial marks are these counts, one per figure.
+
+    memory_bytes is the growth unit; memory_total_unit_bytes the total unit (USS or PSS).
     """
 
     taken_at: float
@@ -214,9 +223,9 @@ class WorkloadSample(Record):
     workload: str
     source: AccountingSource
     cpu_s: float
-    memory_bytes: int
-    io_read_bytes: int
-    io_write_bytes: int
+    memory_bytes: int | None
+    io_read_bytes: int | None
+    io_write_bytes: int | None
     processes: int
     started: int
     gap: bool = False
@@ -227,6 +236,7 @@ class WorkloadSample(Record):
     io_missing: int | None = None
     memory_missing: int | None = None  # processes with no total-unit reading
     gpu_missing: int | None = None
+    cpu_missing: int | None = None  # processes with no CPU reading this interval (I16)
 
 
 class Bucket(Record):
@@ -234,6 +244,9 @@ class Bucket(Record):
 
     Counters are sums. Gauges keep minimum, maximum, time-weighted mean and last value.
     The two histograms are time-weighted, so percentiles can be read after merging.
+    A sum over samples of which some have no figure keeps the samples that have one; it is None
+    when none of them has one. io_missing adds up the samples' missing-process counts. The
+    memory gauges cover the samples with a growth-unit reading and are None when none has one.
     """
 
     series: str
@@ -243,13 +256,13 @@ class Bucket(Record):
     samples: int
     active_s: float
     cpu_s: float
-    io_read_bytes: int
-    io_write_bytes: int
+    io_read_bytes: int | None
+    io_write_bytes: int | None
     started: int
-    memory_min: int
-    memory_max: int
-    memory_mean: float
-    memory_last: int
+    memory_min: int | None
+    memory_max: int | None
+    memory_mean: float | None
+    memory_last: int | None
     processes_max: int
     cores_hist: tuple[float, ...]
     memory_hist: tuple[float, ...]
@@ -264,6 +277,7 @@ class Bucket(Record):
     memory_total_unit_age_s: float | None = None  # age of the oldest reading the bucket used
     gpu_engine_percent_max: ByEngine | None = None
     gpu_engine_percent_mean: ByEngine | None = None
+    io_missing: int | None = None  # processes missing an I/O reading, summed over the samples
 
 
 class Finding(Record):

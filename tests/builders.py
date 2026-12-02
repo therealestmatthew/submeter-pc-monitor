@@ -9,7 +9,7 @@ from __future__ import annotations
 import contextlib
 import itertools
 import os
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from types import SimpleNamespace
 from typing import Any
 from unittest import mock
@@ -129,6 +129,13 @@ def sample(pid: int, exe: str, parent: int | None = None, **extra: object) -> Pr
     fields |= {"cwd": None, "cpu_s": 0.0, "io_read_bytes": 0, "io_write_bytes": 0, "threads": 1}
     fields |= {"memory_bytes": MB, "first_seen": False, "restricted": False}
     return ProcessSample.model_validate(fields | extra)
+
+
+def cpu_total(processes: Iterable[ProcessSample]) -> float:
+    """The processes' summed CPU seconds, where every one of them has a CPU reading."""
+    readings = [process.cpu_s for process in processes]
+    assert None not in readings, "a process has no CPU reading"
+    return sum(reading for reading in readings if reading is not None)
 
 
 def names(assignment: Mapping[ProcessKey, Attribution]) -> dict[int, str]:

@@ -32,17 +32,29 @@ def top(
         raise typer.Exit(1)
     assignment = Attributor(rule_set, self_pids={os.getpid()}).assign(batch.processes)
     workloads = aggregate(batch, assignment)
-    if as_json:
+    if as_json:  # an unavailable figure is null
         typer.echo(json.dumps([workload.model_dump(mode="json") for workload in workloads]))
         return
-    typer.echo(f"{'workload':<22}{'source':<10}{'cores':>8}{'memory':>12}{'procs':>7}")
+    typer.echo(
+        f"{'workload':<22}{'source':<10}{'cores':>8}{'memory':>12}{'read':>12}{'written':>12}"
+        f"{'procs':>7}"
+    )
     for workload in workloads:
         cores = workload.cpu_s / batch.interval_s
-        memory = format_size(workload.memory_bytes)
+        memory, read, written = (
+            _size(workload.memory_bytes),
+            _size(workload.io_read_bytes),
+            _size(workload.io_write_bytes),
+        )
         typer.echo(
             f"{workload.workload:<22}{workload.source.value:<10}{cores:>8.2f}{memory:>12}"
-            f"{workload.processes:>7}"
+            f"{read:>12}{written:>12}{workload.processes:>7}"
         )
+
+
+def _size(size: int | None) -> str:
+    """A size to print, or n/a when no process could give it: unavailable is never 0."""
+    return "n/a" if size is None else format_size(size)
 
 
 def register(app: typer.Typer) -> None:
