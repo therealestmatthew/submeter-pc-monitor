@@ -287,8 +287,15 @@ MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         "sampler: a delta above interval times cores is not capped",
         SAMPLER,
-        "            if cpu_s > limit:",
-        "            if False:",
+        "            if cpu_s is not None and cpu_s > limit:",
+        "            if cpu_s is not None and False:",
+        "P0",
+    ),
+    Mutant(
+        "sampler (I16): a missing current CPU reading is credited 0",
+        SAMPLER,
+        "            return None  # no reading now",
+        "            return 0.0  # no reading now",
         "P0",
     ),
     Mutant(
@@ -324,6 +331,13 @@ MUTANTS: tuple[Mutant, ...] = (
         ROLLUP,
         "    if part is None:\n        return total\n",
         "    if part is None:\n        return total or 0\n",
+        "P0",
+    ),
+    Mutant(
+        "rollup (I16): a sample with no CPU reading counts as zero-core time",
+        ROLLUP,
+        "cores = None if sample.cpu_s is None else sample.cpu_s / interval",
+        "cores = 0.0 if sample.cpu_s is None else sample.cpu_s / interval",
         "P0",
     ),
     Mutant(
