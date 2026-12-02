@@ -14,6 +14,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = ROOT / "pyproject.toml"
 CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+PYTHON_VERSION_FILE = ROOT / ".python-version"
 
 MARKS = {"owner_machine", "session", "hardware", "soak"}
 SYNC = "uv sync --locked"
@@ -185,3 +186,51 @@ def test_ci_runs_every_agents_check_on_both_systems() -> None:
         assert "git status --porcelain" in after[-1]
     assert seen_labels == set(RUNNERS)
     assert len(jobs) == len(RUNNERS)
+
+
+def pinned_python() -> str:
+    """The minor version .python-version pins, without its line ending."""
+    return PYTHON_VERSION_FILE.read_bytes().decode("utf-8").strip()
+
+
+def version_tuple(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def test_python_version_file_pins_3_13() -> None:
+    """uv sync and uv run pick 3.13, a minor version, on every machine without UV_PYTHON set."""
+    assert PYTHON_VERSION_FILE.read_bytes().decode("utf-8") == "3.13\n"
+
+
+def test_ci_installs_the_pinned_python_on_both_runners() -> None:
+    """Each job's setup-uv step asks for the version .python-version pins, so the two agree."""
+    pinned = pinned_python()
+    seen_labels: set[str] = set()
+    for job, steps in jobs_and_steps(CI_WORKFLOW.read_text(encoding="utf-8")):
+        runs_on = re.search(r"^\s*runs-on:\s*(\S+)\s*$", job, re.MULTILINE)
+        assert runs_on is not None, job
+        seen_labels.add(runs_on.group(1))
+        setup_uv = [step for step in steps if "astral-sh/setup-uv" in step]
+        assert len(setup_uv) == 1, steps
+        versions = re.findall(r"^\s*python-version:\s*(.*?)\s*$", setup_uv[0], re.MULTILINE)
+        assert len(versions) == 1, setup_uv[0]
+        assert versions[0].strip("\"'") == pinned, (runs_on.group(1), versions[0], pinned)
+    assert seen_labels == set(RUNNERS)
+
+
+def test_the_pinned_python_meets_requires_python() -> None:
+    """The pin is not below the floor requires-python sets (R124)."""
+    requires = project_settings()["project"]["requires-python"]
+    floor = re.fullmatch(r">=\s*(\d+(?:\.\d+)*)", requires.strip())
+    assert floor is not None, requires
+    assert version_tuple(pinned_python()) >= version_tuple(floor.group(1)), requires
+
+
+def test_the_checks_run_on_the_pinned_python() -> None:
+    """The interpreter running the tests is the minor version .python-version pins."""
+    pinned = pinned_python()
+    running = sys.version_info[:2]
+    assert running == version_tuple(pinned), (
+        f"the tests run on Python {running[0]}.{running[1]}, but .python-version pins {pinned}; "
+        "run uv sync without UV_PYTHON set"
+    )
