@@ -63,7 +63,11 @@ def snap(
 
 
 def workload(
-    at: float, cpu: float, memory: int = 100 * MB, name: str = "agents", interval: float = 1.0
+    at: float,
+    cpu: float | None,
+    memory: int = 100 * MB,
+    name: str = "agents",
+    interval: float = 1.0,
 ) -> WorkloadSample:
     return WorkloadSample(
         taken_at=at,
@@ -80,7 +84,9 @@ def workload(
 
 
 # ---- batches, from the store tests -----------------------------------------------------------
-def workload_store(at: float, cpu: float, interval: float, **extra: object) -> WorkloadSample:
+def workload_store(
+    at: float, cpu: float | None, interval: float, **extra: object
+) -> WorkloadSample:
     fields: dict[str, object] = {"workload": "steady", "source": "polled", "memory_bytes": 100}
     fields |= {"io_read_bytes": 0, "io_write_bytes": 0, "processes": 1, "started": 0, **extra}
     return WorkloadSample(taken_at=at, interval_s=interval, cpu_s=cpu, **fields)
@@ -136,6 +142,13 @@ def cpu_total(processes: Iterable[ProcessSample]) -> float:
     readings = [process.cpu_s for process in processes]
     assert None not in readings, "a process has no CPU reading"
     return sum(reading for reading in readings if reading is not None)
+
+
+def workload_cpu_total(workloads: Iterable[WorkloadSample]) -> float:
+    """The workloads' summed CPU seconds, where every one of them has a CPU figure."""
+    figures = [workload.cpu_s for workload in workloads]
+    assert None not in figures, "a workload has no CPU figure"
+    return sum(figure for figure in figures if figure is not None)
 
 
 def names(assignment: Mapping[ProcessKey, Attribution]) -> dict[int, str]:

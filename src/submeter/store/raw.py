@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS process (
     PRIMARY KEY (pid, started)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS workload_raw (
     ts REAL NOT NULL, workload TEXT NOT NULL, source TEXT NOT NULL, interval_s REAL NOT NULL,
-    cpu_s REAL NOT NULL, memory_bytes INTEGER, io_read_bytes INTEGER, io_write_bytes INTEGER,
+    cpu_s REAL, memory_bytes INTEGER, io_read_bytes INTEGER, io_write_bytes INTEGER,
     processes INTEGER NOT NULL, started INTEGER NOT NULL, memory_total_unit_bytes INTEGER,
     memory_total_unit_age_s REAL, cpu_missing INTEGER, io_missing INTEGER,
     memory_missing INTEGER, PRIMARY KEY (ts, workload)) WITHOUT ROWID;

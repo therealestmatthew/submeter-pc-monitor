@@ -10,6 +10,7 @@ from __future__ import annotations
 import functools
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -101,7 +102,7 @@ def test_decision_asks_when_both_ratios_hold() -> None:
 # --- restricted_share.py ---------------------------------------------------------------------
 
 
-def top_row(workload: str, cpu_s: float, processes: int) -> dict[str, object]:
+def top_row(workload: str, cpu_s: float | None, processes: int) -> dict[str, object]:
     """One row of `submeter top --json` at the base commit (a WorkloadSample dump, cli.py:100)."""
     return {
         "taken_at": 1795864059.8,
@@ -158,6 +159,55 @@ def test_restricted_share_reads_a_saved_file(tmp_path: Path) -> None:
     bare = tmp_path / "bare.json"
     bare.write_text(json.dumps(TOP_LIST), encoding="utf-8")
     assert share.restricted_share(share.read_saved(bare)) == from_list
+
+
+def save_top(path: Path, rows: list[dict[str, object]]) -> Path:
+    """The list saved as P0-O1 saves every output: the command, the output, the exit code."""
+    path.write_text(
+        f"$ uv run submeter top --seconds 2 --json\n{json.dumps(rows)}\nexit=0\n", encoding="utf-8"
+    )
+    return path
+
+
+def test_restricted_share_is_unavailable_when_a_row_has_no_cpu(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # I15 and I16: a row whose CPU is null had no process with a CPU reading. Its CPU is not 0,
+    # so no share can be computed from the rows.
+    share = load("restricted_share")
+    unread = [*TOP_LIST[:2], top_row("restricted", None, 14)]
+    found = share.restricted_share(unread)
+    assert found.share is None
+    line = share.describe(found)
+    assert "unavailable" in line and "no CPU figure" in line and "14 processes" in line
+    other = [top_row("unattributed", None, 190), *TOP_LIST[1:]]
+    assert share.restricted_share(other).share is None
+    assert share.main([str(save_top(tmp_path / "top-norules.json", unread))]) == 0
+    assert "unavailable" in capsys.readouterr().out
+    keyless = [*TOP_LIST[:2], {k: v for k, v in TOP_LIST[2].items() if k != "cpu_s"}]
+    assert share.main([str(save_top(tmp_path / "keyless.json", keyless))]) == 2
+
+
+def test_restricted_share_is_partial_when_a_row_misses_cpu(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # CQ-25: a share computed from a partial CPU sum says it is partial, with the count of the
+    # processes missing a CPU reading.
+    share = load("restricted_share")
+    missing = [row | {"cpu_missing": 3 if row is TOP_LIST[2] else 0} for row in TOP_LIST]
+    found = share.restricted_share(missing)
+    assert found.share == pytest.approx(0.25)
+    assert re.search(r"partial\b.*\b3\b", share.describe(found))
+    more = [row | {"cpu_missing": 1} if row is missing[0] else row for row in missing]
+    assert re.search(r"partial\b.*\b4\b", share.describe(share.restricted_share(more)))
+    at_base = "restricted: 2.00 of 8.00 CPU-s, share 0.2500, 14 processes"
+    assert share.describe(share.restricted_share(TOP_LIST)) == at_base
+    nulls = [row | {"cpu_missing": None} for row in TOP_LIST]  # an absent or null count is 0
+    assert share.describe(share.restricted_share(nulls)) == at_base
+    assert share.main([str(save_top(tmp_path / "top-norules.json", missing))]) == 0
+    assert "partial" in capsys.readouterr().out
+    odd = [row | {"cpu_missing": "3"} for row in TOP_LIST]
+    assert share.main([str(save_top(tmp_path / "odd.json", odd))]) == 2
 
 
 # --- replace_names.py ------------------------------------------------------------------------

@@ -222,7 +222,7 @@ class WorkloadSample(Record):
     interval_s: float
     workload: str
     source: AccountingSource
-    cpu_s: float
+    cpu_s: float | None  # None: no process had a CPU reading this interval (I15, I16)
     memory_bytes: int | None
     io_read_bytes: int | None
     io_write_bytes: int | None
@@ -245,8 +245,9 @@ class Bucket(Record):
     Counters are sums. Gauges keep minimum, maximum, time-weighted mean and last value.
     The two histograms are time-weighted, so percentiles can be read after merging.
     A sum over samples of which some have no figure keeps the samples that have one; it is None
-    when none of them has one. io_missing adds up the samples' missing-process counts. The
-    memory gauges cover the samples with a growth-unit reading and are None when none has one.
+    when none of them has one. The CPU sum is such a sum, as the I/O sums are. io_missing and
+    cpu_missing add up the samples' missing-process counts. The memory gauges cover the samples
+    with a growth-unit reading and are None when none has one.
     """
 
     series: str
@@ -255,7 +256,7 @@ class Bucket(Record):
     covered_s: float
     samples: int
     active_s: float
-    cpu_s: float
+    cpu_s: float | None
     io_read_bytes: int | None
     io_write_bytes: int | None
     started: int
@@ -278,6 +279,7 @@ class Bucket(Record):
     gpu_engine_percent_max: ByEngine | None = None
     gpu_engine_percent_mean: ByEngine | None = None
     io_missing: int | None = None  # processes missing an I/O reading, summed over the samples
+    cpu_missing: int | None = None  # processes missing a CPU reading, summed over the samples
 
 
 class Finding(Record):

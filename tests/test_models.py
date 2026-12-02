@@ -20,6 +20,7 @@ from pydantic import BaseModel, ValidationError
 
 from submeter.core.models import (
     Availability,
+    Bucket,
     ProcessCounters,
     ProcessKey,
     ProcessSample,
@@ -151,8 +152,19 @@ def test_bucket_takes_each_optional_field() -> None:
         "gpu_engine_percent_max": ENGINES,
         "gpu_engine_percent_mean": (("3D", 12.5), ("Copy", 0.5), ("VideoDecode", 0.25)),
         "io_missing": 5,
+        "cpu_missing": 6,
     }
     assert_optional(bucket, values)
+
+
+def test_a_workload_and_a_bucket_cpu_may_be_unavailable() -> None:
+    """I15 and I16: None, not 0, where no process gave a CPU reading; the field is required."""
+    assert workload_store(DAY0, None, 2.0).cpu_s is None
+    unread = bucket(cpu_s=None, cpu_missing=3)
+    assert (unread.cpu_s, unread.cpu_missing) == (None, 3)
+    assert bucket().cpu_missing is None
+    assert Bucket.model_fields["cpu_s"].is_required()
+    assert WorkloadSample.model_fields["cpu_s"].is_required()
 
 
 def test_unavailable_is_none_on_the_figures_a_process_may_not_give() -> None:

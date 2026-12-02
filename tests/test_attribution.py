@@ -8,7 +8,19 @@ from types import SimpleNamespace
 
 import psutil
 import pytest
-from builders import DAY0, HOUR, MB, batch, cpu_total, fake_process, names, proc, sample, snap
+from builders import (
+    DAY0,
+    HOUR,
+    MB,
+    batch,
+    cpu_total,
+    fake_process,
+    names,
+    proc,
+    sample,
+    snap,
+    workload_cpu_total,
+)
 
 from submeter.attribution.rules import (
     RESTRICTED,
@@ -58,7 +70,7 @@ def test_attribution_order_inheritance_and_conservation() -> None:
     group = GroupTotals(cpu_s=0.9, io_read_bytes=None, io_write_bytes=None, processes=1)
     totals = aggregate(batch, assignment, kernel_workloads={"agent:refactor": group})
     polled = [total for total in totals if total.workload != "agent:refactor"]
-    assert sum(total.cpu_s for total in polled) == pytest.approx(
+    assert workload_cpu_total(polled) == pytest.approx(
         cpu_total(sample for sample in batch.processes if sample.key.pid != 15)
     )
     tagged_total = next(total for total in totals if total.workload == "agent:refactor")
@@ -195,7 +207,7 @@ def test_capacity_reconciles_with_a_not_seen_by_polling_term() -> None:
     group = GroupTotals(cpu_s=0.6, io_read_bytes=None, io_write_bytes=None, processes=2)
     totals = aggregate(batch, assignment, kernel_workloads={"agent:run": group})
     capacity = batch.interval_s * batch.logical_cores
-    workloads = sum(total.cpu_s for total in totals)  # the group's 0.6, not the polled 0.3
+    workloads = workload_cpu_total(totals)  # the group's 0.6, not the polled 0.3
     idle, system = capacity - batch.cpu_busy_s, 0.0  # nothing is assigned to System yet
     not_seen = batch.cpu_busy_s - workloads - system
     assert min(capacity, idle, workloads, system, not_seen) >= 0
@@ -316,6 +328,30 @@ def test_a_workload_total_sums_memory_io_and_cpu_over_its_processes() -> None:
     assert total.cpu_s == pytest.approx(0.875)
     assert total.memory_bytes == 9 * MB
     assert (total.io_read_bytes, total.io_write_bytes, total.io_missing) == (1000, 100, 0)
+
+
+def test_a_workload_none_of_whose_members_has_cpu_reads_none() -> None:
+    """I15 and I16: no member with a CPU reading makes the workload's CPU None, never 0, with
+    every member counted as missing; it sorts after every workload with a figure (CQ-24). A
+    tagged workload still reports its kernel group's CPU."""
+    members = [
+        sample(30, "game", cpu_s=None),
+        sample(31, "game", cpu_s=None),
+        sample(40, "tool", cpu_s=0.0),
+    ]
+    rules = RuleSet(rule=(Rule(workload="game", exe=("game",)),))
+    assignment = Attributor(rules).assign(members)
+    polled = batch(1001.0, 1.0, processes=tuple(members))
+    totals = aggregate(polled, assignment)
+    assert [total.workload for total in totals] == [UNATTRIBUTED, "game"]
+    unattributed, game = totals
+    assert (game.cpu_s, game.cpu_missing, game.processes) == (None, 2, 2)
+    assert (unattributed.cpu_s, unattributed.cpu_missing) == (0.0, 0)
+    group = GroupTotals(cpu_s=0.6, io_read_bytes=None, io_write_bytes=None, processes=2)
+    tagged = aggregate(polled, assignment, kernel_workloads={"game": group})
+    by_name = {total.workload: total for total in tagged}
+    kernel = by_name["game"]
+    assert (kernel.cpu_s, kernel.cpu_missing, kernel.source.value) == (0.6, 0, "kernel")
 
 
 def test_restricted_is_polled_with_partial_marks_and_memory_unavailable() -> None:

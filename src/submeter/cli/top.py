@@ -40,16 +40,21 @@ def top(
         f"{'procs':>7}"
     )
     for workload in workloads:
-        cores = workload.cpu_s / batch.interval_s
+        cores = _cores(workload.cpu_s, batch.interval_s)
         memory, read, written = (
             _size(workload.memory_bytes),
             _size(workload.io_read_bytes),
             _size(workload.io_write_bytes),
         )
         typer.echo(
-            f"{workload.workload:<22}{workload.source.value:<10}{cores:>8.2f}{memory:>12}"
+            f"{workload.workload:<22}{workload.source.value:<10}{cores:>8}{memory:>12}"
             f"{read:>12}{written:>12}{workload.processes:>7}"
         )
+
+
+def _cores(cpu_s: float | None, interval_s: float) -> str:
+    """Cores in use to print, or n/a when no process gave a CPU reading: never 0 (I15, I16)."""
+    return "n/a" if cpu_s is None else f"{cpu_s / interval_s:.2f}"
 
 
 def _size(size: int | None) -> str:

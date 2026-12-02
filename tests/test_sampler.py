@@ -77,7 +77,50 @@ def test_a_refused_then_readable_cpu_read_credits_zero() -> None:
     later = sampler.ingest(snap(1002, [proc(1, 500.5)]))
     assert later is not None and later.processes[0].cpu_s == pytest.approx(0.5)
     refused = sampler.ingest(snap(1003, [proc(1, None)]))
-    assert refused is not None and refused.processes[0].cpu_s == 0.0
+    assert refused is not None and refused.processes[0].cpu_s is None
+
+
+def test_an_unreadable_current_cpu_reading_gives_none() -> None:
+    """I16: a process with no CPU reading now has no CPU figure for the interval, None and not 0,
+    whatever its earlier reading and whether it was born in the interval or is older."""
+    sampler = Sampler()
+    sampler.ingest(snap(1000, [proc(1, 5.0), proc(2, None), proc(5, 1.0)]))
+    batch = sampler.ingest(
+        snap(
+            1001,
+            [
+                proc(1, None),  # a reading, then none
+                proc(2, None),  # none, then none
+                proc(3, None, started=1001),  # born in the interval, no reading
+                proc(4, None, started=50),  # older, seen for the first time, no reading
+                proc(5, 1.25),
+            ],
+        )
+    )
+    assert batch is not None and not batch.gap
+    assert {sample.key.pid: sample.cpu_s for sample in batch.processes} == {
+        1: None,
+        2: None,
+        3: None,
+        4: None,
+        5: 0.25,
+    }
+    assert batch.capped_deltas == 0
+
+
+def test_a_gap_batch_keeps_a_missing_cpu_reading_none() -> None:
+    """I16 in a gap: the gap rule credits 0 to a process with a reading (R38, unchanged), and a
+    process with no current reading has no CPU figure."""
+    sampler = Sampler()
+    sampler.ingest(snap(1000, [proc(1, 5.0), proc(2, None), proc(3, 2.0)]))
+    batch = sampler.ingest(snap(1040, [proc(1, 6.0), proc(2, None), proc(3, None)]))  # 40 s
+    assert batch is not None and batch.gap
+    assert {sample.key.pid: sample.cpu_s for sample in batch.processes} == {
+        1: 0.0,
+        2: None,
+        3: None,
+    }
+    assert batch.capped_deltas == 0
 
 
 def test_a_delta_above_interval_times_cores_is_capped_and_counted() -> None:
