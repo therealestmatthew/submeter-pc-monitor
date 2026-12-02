@@ -59,7 +59,7 @@ The table gives the same links module by module. "Nothing yet" means the caller 
 | Module | Lines | Imports | Imported by |
 | --- | --- | --- | --- |
 | [`core.units`](../src/submeter/core/units.py) | 140 | nothing in the package | cli, core.config |
-| [`core.models`](../src/submeter/core/models.py) | 291 | nothing in the package | analysis.growth, attribution.rules, collector.sampler, core.config, providers.base, providers.psutil_provider, store.query, store.raw, store.rollup |
+| [`core.models`](../src/submeter/core/models.py) | 305 | nothing in the package | analysis.growth, attribution.rules, collector.sampler, core.config, providers.base, providers.psutil_provider, store.query, store.raw, store.rollup |
 | [`core.histogram`](../src/submeter/core/histogram.py) | 97 | nothing in the package | store.rollup |
 | [`core.config`](../src/submeter/core/config.py) | 453 | core.models, core.names, core.units | cli |
 | [`core.names`](../src/submeter/core/names.py) | 31 | nothing in the package | attribution.rules, core.config |
@@ -67,17 +67,17 @@ The table gives the same links module by module. "Nothing yet" means the caller 
 | [`providers.base`](../src/submeter/providers/base.py) | 36 | core.models | cli |
 | [`providers.psutil_provider`](../src/submeter/providers/psutil_provider.py) | 308 | core.models | cli, store.files |
 | [`collector.sampler`](../src/submeter/collector/sampler.py) | 154 | core.models | cli |
-| [`attribution.rules`](../src/submeter/attribution/rules.py) | 285 | core.models, core.names | cli |
+| [`attribution.rules`](../src/submeter/attribution/rules.py) | 335 | core.models, core.names | cli |
 | [`store.files`](../src/submeter/store/files.py) | 296 | providers.psutil_provider | cli, store.raw |
-| [`store.raw`](../src/submeter/store/raw.py) | 355 | core.models, privacy.redact, store.files | nothing yet |
-| [`store.rollup`](../src/submeter/store/rollup.py) | 185 | core.histogram, core.models | nothing yet |
+| [`store.raw`](../src/submeter/store/raw.py) | 368 | core.models, privacy.redact, store.files | nothing yet |
+| [`store.rollup`](../src/submeter/store/rollup.py) | 225 | core.histogram, core.models | nothing yet |
 | [`store.query`](../src/submeter/store/query.py) | 48 | core.models | nothing yet |
 | [`analysis.growth`](../src/submeter/analysis/growth.py) | 109 | core.models | nothing yet |
-| [`cli`](../src/submeter/cli/__init__.py) | 279 in 6 modules | attribution.rules, collector.sampler, core.config, core.units, providers.base, providers.psutil_provider, store.files | entry point |
+| [`cli`](../src/submeter/cli/__init__.py) | 291 in 6 modules | attribution.rules, collector.sampler, core.config, core.units, providers.base, providers.psutil_provider, store.files | entry point |
 
 ## How to check them
 
-- Run the checks in `AGENTS.md`: `uv sync`, then `uv run ruff check`, `uv run ruff format --check`, `uv run mypy src tests`, the same mypy run with `--platform win32` and with `--platform linux`, and `uv run pytest`. The count grows with every task, so compare with the CI run of the commit you are on. At the end of wave P0-W4 (commit `a9a0397`) pytest collects 253 tests: 249 pass, 3 are skipped and 1 is an expected failure (xfail), on Linux and on Windows alike. The skips differ: on Linux the three Windows-only tests (the Job Object probe, the summary screen's folder-list test and the CreateTime read); on Windows the two POSIX-only tests in tests/test_files.py and tests/test_growth.py and the Linux-only wall-clock test in tests/test_attribution.py.
+- Run the checks in `AGENTS.md`: `uv sync`, then `uv run ruff check`, `uv run ruff format --check`, `uv run mypy src tests`, the same mypy run with `--platform win32` and with `--platform linux`, and `uv run pytest`. The count grows with every task, so compare with the CI run of the commit you are on. At the end of wave P0-W5 (commit `3452c15`) pytest collects 271 tests on Linux: 268 pass, 3 are skipped and none is an expected failure. The Windows job of the same CI run passed in every step, but the log GitHub serves for it holds no test output, so its count was not read at that commit; one merge earlier (`fd8cf91`) Windows and Linux each show 264 passed and 3 skipped, and the four tests added since passed on Windows in their branch's run. The skips differ: on Linux the three Windows-only tests (the Job Object probe, the summary screen's folder-list test and the CreateTime read); on Windows the two POSIX-only tests in tests/test_files.py and tests/test_growth.py and the Linux-only wall-clock test in tests/test_attribution.py.
 - The execution prompt, run from 20 to 23 November 2026, told its session that this baseline exists, and the plan it wrote, [`PLAN.md`](PLAN.md), starts from it: phase P0 repairs it and every later phase builds on it (plan choice C9). The build starts from [`prompts/02-orchestration-prompt.md`](../prompts/02-orchestration-prompt.md).
 
 ## Not in the baseline, and why
@@ -132,7 +132,7 @@ Converts "250ms", "48h", "2GB", "50MB/h" and "1%" into seconds, bytes, bytes per
 
 ### `src/submeter/core/models.py`
 
-291 lines · [open the file](../src/submeter/core/models.py)
+305 lines · [open the file](../src/submeter/core/models.py)
 
 The frozen records passed between layers: counters, samples, workload totals, buckets, findings and capabilities.
 
@@ -153,8 +153,9 @@ The frozen records passed between layers: counters, samples, workload totals, bu
   - SystemCounters: cpu_busy_s (existing, per core, cumulative), cpu_idle_s, cpu_interrupt_s, cpu_dpc_s: PerCore | None (cumulative); cpu_frequency_mhz, cpu_base_frequency_mhz: PerCore | None; commit_used_bytes, commit_limit_bytes: int | None; page_reads, page_writes: int | None (cumulative operations); disk_queue_length: float | None; disk_latency_s: float | None (mean time per transfer); run_queue: int | None; on_battery: bool | None; gpu_engine_busy_s: ByEngine | None (cumulative busy seconds); vram_used_bytes, vram_total_bytes: ByAdapter | None.
   - ProcessCounters and ProcessSample: handles: int | None; system_process: bool | None (the kernel's own work); memory_total_unit_bytes: int | None; memory_total_unit_read_at: float | None (wall clock); gpu_engine_busy_s: ByEngine | None (cumulative on counters, the interval's seconds on samples).
   - SampleBatch: cpu_busy_per_core_s: PerCore | None beside the machine total cpu_busy_s: float, which stays (C4); awake_s: float | None; capped_deltas: int | None; start_unread_processes: int | None; clock_step: bool | None; expected_interval_s: float | None.
-  - WorkloadSample: gap: bool = False; awake_s: float | None; memory_total_unit_bytes: int | None; memory_total_unit_age_s: float | None; gpu_engine_busy_s: ByEngine | None; io_missing, memory_missing, gpu_missing: int | None (processes with no reading, so the sum is partial). No epoch: the server assigns epochs, and the raw SCHEMA_VERSION stays 1 (I9).
-  - Bucket: awake_s: float | None; memory_total_unit_max: int | None; memory_total_unit_mean: float | None; memory_total_unit_age_s: float | None; gpu_engine_percent_max, gpu_engine_percent_mean: ByEngine | None.
+  - ProcessSample.cpu_s is float or None (I16). The sampler still credits 0 when either CPU reading is None (R57), so nothing produces None yet.
+  - WorkloadSample: memory_bytes (the growth unit), io_read_bytes and io_write_bytes are int | None. Each is the sum over the processes that gave a reading, and None when none did, never 0 (I15). gap: bool = False; awake_s: float | None; memory_total_unit_bytes: int | None; memory_total_unit_age_s: float | None (age of the oldest reading in that sum); gpu_engine_busy_s: ByEngine | None; cpu_missing, io_missing, memory_missing, gpu_missing: int | None. A missing count is the number of processes with no reading of that figure, so the sum is partial when it is above 0; memory_missing counts the total unit. No epoch: the server assigns epochs, and the raw SCHEMA_VERSION stays 1 (I9).
+  - Bucket: io_read_bytes and io_write_bytes are int | None, with io_missing: int | None, the sum of the samples' missing-process counts. memory_min, memory_max and memory_last are int | None, and memory_mean is float | None. They cover the samples that have a growth-unit reading, and are None when none has one. awake_s: float | None; memory_total_unit_max: int | None; memory_total_unit_mean: float | None; memory_total_unit_age_s: float | None; gpu_engine_percent_max, gpu_engine_percent_mean: ByEngine | None. The rollup does not fill the total-unit and GPU fields yet.
   - GroupTotals: processes_started, processes_active: int | None; peak_commit_bytes: int | None, never current memory and never added to it.
   - Availability has OPAQUE, for a process that holds work it does not show, such as the WSL2 VM.
   - No provider fills the new fields yet. The sampler copies handles, system_process, memory_total_unit_bytes and memory_total_unit_read_at from ProcessCounters to ProcessSample as read, and None stays None. It leaves ProcessSample.gpu_engine_busy_s None, unavailable. On ProcessCounters that field is a cumulative counter, and on ProcessSample it is the interval's busy seconds, so a copy would put a counter where an interval's figure belongs. P5-W2-T2 turns it into a per-engine delta at the GPU cadence (PD-006).
@@ -304,7 +305,7 @@ Subtracts consecutive snapshots to find what each process did during the interva
 
 ### `src/submeter/attribution/rules.py`
 
-285 lines · [open the file](../src/submeter/attribution/rules.py)
+335 lines · [open the file](../src/submeter/attribution/rules.py)
 
 Gives every process exactly one workload, with the reason, and totals a batch by workload.
 
@@ -319,8 +320,9 @@ Gives every process exactly one workload, with the reason, and totals a batch by
   - A rule's workload must be a valid workload name that is not reserved (see core.names).
   - A rule's include_children decides whether the children of a process it matches inherit its workload. A rule that omits it follows inherit_from_parent.
   - `needs_cwd` tells the caller whether any rule uses the working folder, so that folders are read only then.
-  - aggregate takes each tagged workload's group totals and reports the group's CPU time, process count and, when the group can report it, I/O, in place of the sum of its polled processes. It labels those workloads kernel, Restricted partial and the rest polled.
-  - Not here yet: partial and unavailable figures. aggregate adds an I/O figure a process cannot give as 0 and still labels the workload polled. A tagged workload none of whose processes polling has seen shows 0 memory, and 0 I/O when its group cannot report I/O. A planned task marks such a figure partial, with the count of processes missing it, or unavailable when none can give it. aggregate also labels Restricted partial; the same task labels it polled, the path that measured its CPU time, and keeps the partial mark on each figure.
+  - aggregate applies one rule to every figure (I15). A figure is the sum over the workload's processes that gave a reading, and the figure's *_missing field counts those that did not. It is None when none did, never 0. aggregate sums CPU time, the growth unit, I/O, the total memory unit with the age of its oldest reading, and GPU busy seconds per engine type.
+  - A tagged workload reports its group's CPU time, process count and I/O in place of the polled sum. I/O the group cannot report is None, not the polled sum (R61). Its memory stays the sum over the members polling saw, and the members polling did not see count as missing the total unit (I26). A tagged workload none of whose processes polling has seen has None memory.
+  - source names the path that measured CPU time (I7 (a)): kernel for a tagged workload, and polled for the rest, Restricted included (R65). The missing counts mark partiality figure by figure. Restricted's memory total is None (n/a) when none of its processes has a total-unit reading.
   - The sample `rules.toml` in `examples/` loads through this module without error.
 - **Builds toward:** Component 15, attribution
 - **Provides:** `UNATTRIBUTED`, `RESTRICTED`, `SYSTEM`, `SELF`, `Rule`, `RuleSet`, `Attribution`, `Attributor`, `aggregate`
@@ -352,7 +354,7 @@ The file map: where settings, data and state live on each platform, the name of 
 
 ### `src/submeter/store/raw.py`
 
-355 lines · [open the file](../src/submeter/store/raw.py)
+368 lines · [open the file](../src/submeter/store/raw.py)
 
 Writes the daily raw file: workload totals every interval, process rows on change with keyframes, and command lines stored once.
 
@@ -372,6 +374,8 @@ Writes the daily raw file: workload totals every interval, process rows on chang
   - Not here yet (finding R55, planned): RawStore never reopening a day earlier than the open file. Today a batch stamped on an earlier day, after a wall-clock step back across midnight, reopens that closed day's file.
   - journal_size_limit bounds the write-ahead log left after each checkpoint to 4 MiB. Only close() truncates it.
   - Reading goes through `open_read_only`, a read-only connection that refuses a missing file, so a reader never creates a file, takes the write lock or checkpoints the collector's log. `RawFile.workload_samples` reads through it.
+  - workload_raw's memory_bytes, io_read_bytes and io_write_bytes columns accept NULL, which means unavailable. The table also holds memory_total_unit_bytes, memory_total_unit_age_s, cpu_missing, io_missing and memory_missing, and workload_samples() returns them. GPU busy seconds are not stored yet. SCHEMA_VERSION stays 1 (I9). A file written before this change keeps its old workload_raw table, and writing to it fails.
+  - A process interval with no CPU reading adds nothing to the CPU carried into the next process row.
 - **Builds toward:** Component 09, store.raw
 - **Provides:** `SCHEMA_VERSION`, `HELD_CPU_LIMIT_S`, `open_read_only`, `RawFile`, `RawStore`
 - **Imports:** [`core.models`](../src/submeter/core/models.py), [`privacy.redact`](../src/submeter/privacy/redact.py), [`store.files`](../src/submeter/store/files.py)
@@ -379,7 +383,7 @@ Writes the daily raw file: workload totals every interval, process rows on chang
 
 ### `src/submeter/store/rollup.py`
 
-185 lines · [open the file](../src/submeter/store/rollup.py)
+225 lines · [open the file](../src/submeter/store/rollup.py)
 
 Folds samples into buckets, and buckets into wider buckets, keeping totals exact.
 
@@ -394,6 +398,8 @@ Folds samples into buckets, and buckets into wider buckets, keeping totals exact
   - An hour merged from sixty 60 s buckets equals the hour built directly from samples; roll_up and merge take any width, and query-time merges of raw rows use them (I39). A test checks the sum, the mean, the extremes and the 95th percentile.
   - Merging buckets from different series is refused.
   - Pure functions with no files. The writer for the history file is still to build.
+  - A sum over samples is None when no sample had the figure, and otherwise sums the samples that had it. The bucket's io_missing adds up the samples' missing counts. A sample with None I/O and no count counts all its processes as missing.
+  - The memory gauges cover the samples with a growth-unit reading. merge weights each bucket's mean by the seconds in its memory histogram, so the mean stays exact when some samples had no reading.
 - **Builds toward:** Component 10, store.rollup
 - **Provides:** `bucket_start`, `SeriesAccumulator`, `roll_up`, `merge`, `cores_percentile`, `memory_percentile`, `well_covered`
 - **Imports:** [`core.histogram`](../src/submeter/core/histogram.py), [`core.models`](../src/submeter/core/models.py)
@@ -436,7 +442,7 @@ The Theil-Sen slope, the plateau test, the usual range from median and spread, a
 
 ### `src/submeter/cli/`
 
-279 lines in 6 modules · [open the package](../src/submeter/cli/__init__.py)
+291 lines in 6 modules · [open the package](../src/submeter/cli/__init__.py)
 
 The command line, with the first five commands: doctor, top, config show, config check and store status.
 
@@ -444,7 +450,7 @@ The command line, with the first five commands: doctor, top, config show, config
 - **Worth knowing:**
   - One module per command group: doctor.py, top.py, config.py and store.py. Each defines its commands and register(app). `__init__.py` builds app and calls register(app) on every module of the package whose name does not start with an underscore, in sorted order, so a new command is a new module and edits no shared file (plan choice C8). A module without register stops the import of submeter.cli with an ImportError that names it.
   - `_common.py` holds what several commands share: JsonFlag, FileOption and the file loaders load_settings_file and load_rules_file.
-  - submeter top takes two snapshots, attributes the difference and prints totals by workload.
+  - submeter top takes two snapshots, attributes the difference and prints totals by workload: cores, memory, and the bytes read and written. It prints n/a for a figure no process could give, and --json prints null for it.
   - doctor, top and store status accept --json. config show accepts --effective, which is also its default.
   - Their JSON does not use the envelope in [CLI output](03-cli-output.md) yet: doctor prints an object with a version, top a bare list, and store status an object with bytes and total. The first task of phase 1 moves every command to the envelope.
   - doctor lists any Submeter path that other users can read, or says the check is unavailable on Windows.
