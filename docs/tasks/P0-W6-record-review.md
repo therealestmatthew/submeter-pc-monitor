@@ -66,3 +66,50 @@ Range: B `6db2e4d8c54c39112ace1bf8b3bab0f5bcbf5836` to the record `28f2607` (`Re
 > Nothing was committed or pushed. My worktree is at 28f2607 and `git status --porcelain` prints nothing. Scratch files are in /tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/2d40f986-cca0-4aa7-86c0-502d24a94a79/scratchpad/rr/.
 
 **After round 1 (2026-12-02 16:36, lead session 7).** The defect is corrected in `docs/STATUS.md` by the commit `Correct the record of P0-W6 after its review's round 1`: section 11's paragraph for P0-W6 now gives each builder's last change push and its report apart, from the commit dates (`af4c57d` 15:20, `0948ee9` 15:23; `b3267fb` 15:29, `0ab5400` and `b27b30c` 15:37), and the two rows of section 11 give the report times. The same commit adds the section 3.3 row of `plan/p0-w6a-cards`, whose writer was started while this review ran.
+
+## Round 2
+
+- Reviewer agent id: a8fa61208a9e681dc
+- Date: 2026-12-02
+- Branch tip read: `e9c6a218c0157d80aa5576d0ef935917d6077ea9`
+- Verdict: PASS
+- Reply (word for word):
+
+> PASS
+>
+> The record review of P0-W6 passes in round 2. e9c6a21 fixes round 1's one defect, the times in section 11, and adds nothing wrong. The table below is word for word and goes into docs/tasks/P0-W6-record-review.md.
+>
+> Range: 6db2e4d..e9c6a21. I worked in my own worktree at e9c6a21 (`git rev-parse HEAD` = e9c6a218c0157d80aa5576d0ef935917d6077ea9; `git status --porcelain` printed nothing). I committed and pushed nothing. The only file I wrote is the CI log copy at /tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/2d40f986-cca0-4aa7-86c0-502d24a94a79/scratchpad/run46974332950.log.
+>
+> | # | Item | Done by | Result and evidence |
+> | --- | --- | --- | --- |
+> | A | Round 1's defect: the section 11 paragraph | Me | Pass. Commit dates from `git log -1 --format='%h %ad' --date=iso`: af4c57d 15:20:00, 0948ee9 15:23:05, b3267fb 15:29:06, 0ab5400 15:37:16, b27b30c 15:37:40 (all -0500). Counted from the dispatch at 15:08 (builders' own start 15:08:44): T2's last change push is 12 min and its report 15 min; T1's last change push is 21 min and its report about 29 min. These are exactly the paragraph's new figures and commit times. The old sentence is kept, struck through with `~~`, with the reason given (STATUS section 14). |
+> | B | Round 1's defect: the two rows of section 11 | Me | Pass. P0-W6-T1 now reads "report `b27b30c`, 15:37, after a first report `0ab5400`…" and P0-W6-T2 reads "report `0948ee9`, 15:23". Both match the commit dates above. The other cells are unchanged. |
+> | C | Scope of e9c6a21 | Me | Pass. `git show --stat e9c6a21` lists only docs/STATUS.md (10 +++---) and docs/tasks/P0-W6-record-review.md (68 +). Its parent is 28f2607. Prompt 5.7 step 4 ("correct the record and ask again") allows this kind of commit. |
+> | D | No row of STATUS deleted | Me | Pass. The hunks are at lines 6, 122, 534, 666 and 677. The 3.3 row and the 7.13 line are pure additions. The Updated field only gains a prefix: the old text follows "before that". The two section 11 rows only gain the report times. The paragraph strikes its old sentence through. |
+> | E | Section 1, "Updated" | Me | Pass. It says the record was corrected at 16:36 after round 1 (CHANGES, one defect in section 11's times), that round 2 is next, and that plan writer af809e2f2e58fe549 is writing the P0-W6a cards on `plan/p0-w6a-cards`. The earlier history is kept. |
+> | F | Section 3.3, row for `plan/p0-w6a-cards` | Me | Pass. The row reads "plan writer af809e2f2e58fe549 … 2026-12-02 \| expected; not merged". `git ls-remote origin 'refs/heads/plan/*'` lists no plan/p0-w6a-cards, so the branch is not pushed yet. The row claims no tip, push or merge, only that the branch is expected, which agrees with prompt section 4 and 3.3's header ("added when that agent is dispatched"). Every other remote branch (task/P0-W6-T1 b27b30c, task/P0-W6-T2 0948ee9, plan/rq-44-cpu-unavailable 9072a73, main 1eb8f70) has its row with the right tip. |
+> | G | Section 7.13, entry at 16:36 | Me | Pass. It is the last entry of 7.13, so newest last holds. Its content matches round 1's reply. It cites "plan 3.1 allows for a P0 repair", which is docs/PLAN.md:234 in section 3.1 ("…or a P0 repair that changes record types"). |
+> | H | docs/tasks/P0-W6-record-review.md | Me | Pass. It holds round 1's id, date, tip 28f2607b…, verdict CHANGES and reply. Its after-round-1 note gives the times 15:20, 15:23, 15:29 and 15:37, which agree with A. I cannot compare the reply with round 1's original text; it agrees with every fact I re-checked. |
+> | 1 | Task merges are inside Owns | Me | Pass. `git diff --name-only d56f76c^1 d56f76c` lists scripts/mutation_check.py and tests/test_{attribution,config,examples,psutil_provider,query,raw,rollup,sampler}.py. `git diff --name-only 1eb8f70^1 1eb8f70` lists scripts/probes/bulk_snapshot.py and tests/test_probe_bulk.py. I relied on round 1 for the cards' Owns lines. |
+> | 2 | Merge parents | Me | Pass. d56f76c (16:25:07) has parents 00457d6 (Review P0-W6-T1 round 1, 16:24:58) and b27b30c (T1's report tip). 1eb8f70 (16:25:45) has parents d56f76c and 0948ee9 (T2's report tip). `git merge-base --is-ancestor e6eb7b6 d56f76c` succeeds, and e6eb7b6 (T2's PASS, 16:14:56) comes before both merges. Merges are in task order after their PASS commits. |
+> | 3 | Plan merge 8f86e58 | Round 1 | Pass. |
+> | 4 | Lead commits are allowed kinds | Round 1, plus C for e9c6a21 | Pass. |
+> | 5 | docs/14 against the reports | Me | Pass. `git diff 1eb8f70 28f2607 -- docs/14-baseline-modules.md`: the test_examples sentence, the test_probe_bulk.py bullet and the mutation_check.py bullet are word for word the "docs/14" lines of b27b30c and 0948ee9. Line 80 matches run 46974332950: `gh run view` shows head 1eb8f703…, success, and both jobs "collected 299 items". checks-linux has "295 passed, 4 skipped in 5.67s"; its skips are test_probe_bulk.py:373, test_probe_job_object.py:143, test_probe_owner_summary.py:721 and test_psutil_provider.py:149, the four Windows-only tests line 80 names. checks-windows has "296 passed, 3 skipped"; its skips are test_attribution.py:104 (Linux-only wall-clock), test_files.py:180 and test_growth.py:74 (POSIX-only). No xfail appears in the log. |
+> | 6 | CI runs | Me for 46974332950, round 1 for the rest | Pass. 46974332950: success; Linux job 21:26:28 to 21:26:57, Windows job 21:26:28 to 21:28:07. I relied on round 1 for 46959532775 and 46974212938. |
+> | 7 | Section 1 | Round 1, plus E | Pass. |
+> | 8 | Section 3.1 | Round 1 | Pass. |
+> | 9 | Section 3.2 | Round 1 | Pass. |
+> | 10 | Section 3.3 | Round 1, plus F | Pass. |
+> | 11 | Section 4 | Round 1 | Pass. |
+> | 12 | Section 7.3, CQ-16 and CQ-17 | Round 1 | Pass. |
+> | 13 | Section 7.8, RQ-55 to RQ-60 | Round 1 | Pass. |
+> | 14 | Section 7.13 entries | Round 1 for 15:09 to 16:29, plus G for 16:36 | Pass. |
+> | 15 | Section 7.16, items 5 and 6 | Round 1 | Pass. |
+> | 16 | Section 9, PD-008 | Round 1 | Pass. |
+> | 17 | Section 10 | Round 1 | Pass. |
+> | 18 | Section 11 | Me, see A and B | Pass. The defect is corrected. The other cells (start 15:08:44, uv sync 0.83 and 1.24 s, test-only pushes 15:15 and 15:13, merges 16:25 and 16:26) agree with the reports' UTC times minus 5 hours and with the merge dates. |
+> | 19 | Section 12 | Round 1 | Pass. The CI log in item 5 also shows the new Linux skip at test_probe_bulk.py:373 and the psutil skip at line 149. |
+> | 20 | Decisions reserved for the owner | Round 1, plus my reading of e9c6a21 | Pass. e9c6a21 takes no decision. It only records the correction, the expected plan branch and a note passed to the plan review of P0-W6a's cards. |
+
+**After round 2 (2026-12-02 16:38, lead session 7).** The record is pushed with this note; section 4's row of P0-W6 names `28f2607` as R, the correcting commit and each round's verdict.
