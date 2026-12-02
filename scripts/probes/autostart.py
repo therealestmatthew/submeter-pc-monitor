@@ -184,8 +184,9 @@ def _restart(task: ET.Element) -> str:
 def compare(expected: str, read_back: str, same_user: Iterable[str] = ()) -> Comparison:
     """Each of the 8 settings in the registered XML against the read-back.
 
-    `same_user` holds other names of the current user that the read-back may give in place of
-    the one registered, such as the SID.
+    `same_user` holds the current user's SID, which the read-back may give in place of the name
+    registered. A user read back as one of them is shown as <user-sid>, never as itself, because
+    the owner commits these lines and replace_names.py does not replace SIDs.
     """
     want, got = parse_task(expected), parse_task(read_back)
     aliases = {name.casefold() for name in same_user}
@@ -194,17 +195,18 @@ def compare(expected: str, read_back: str, same_user: Iterable[str] = ()) -> Com
         if name == LOGON:
             want_user, want_type = _logon(want)
             got_user, got_type = _logon(got)
-            same = got_user is not None and (
-                got_user.casefold() == (want_user or "").casefold()
-                or got_user.casefold() in aliases
+            by_alias = got_user is not None and got_user.casefold() in aliases
+            same = by_alias or (
+                got_user is not None and got_user.casefold() == (want_user or "").casefold()
             )
             matches = same and got_type == want_type
+            shown_user = SID_SHOWN if by_alias else got_user
             found = "no logon trigger" if got_user is None and got_type is None else None
             rows.append(
                 Row(
                     name,
                     f"user {want_user}, LogonType {want_type}",
-                    found or f"user {got_user}, LogonType {got_type}",
+                    found or f"user {shown_user}, LogonType {got_type}",
                     matches,
                 )
             )
