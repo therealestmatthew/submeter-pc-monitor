@@ -155,3 +155,67 @@ The change: branch `plan/p0-w6a-cards`, the files `docs/PLAN.md`, `docs/tasks/P0
 > Nothing was committed or pushed, and my working copy is clean. I read the files from scratch copies under /tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/2d40f986-cca0-4aa7-86c0-502d24a94a79/scratchpad/r2 (subfolders br at ca5bb5f, main at 08241bf, base at 1eb8f70).
 
 **After round 2 (2026-12-02 17:15, lead session 7).** The five defects of round 1 are corrected. The two new ones are both in `docs/PLAN.md` and the same writer applies them: P0-W6a-T1 is added to the six component rows of section 3.2, and `scripts/mutation_check.py` is added to the Owns of P2-W1-T2, the next task that changes a line one of its mutants names. Defect 3 is the lead's record: in the commit that saves this note, PD-009 and section 10 size P0-W6a-T3 past L with the card's reason, and the sizes of P0-W6a-T1 and P0-W6a-T3 in sections 3.1 and 10 are brought to the cards'. This is a plan review, not a task review, so the two-round limit of prompt 8.1 does not hold a task; the lead asks a fresh plan reviewer for round 3, as session 6 did in plan review 005.
+
+## Round 3
+
+- Reviewer agent id: ad0db8f56313c6b68
+- Date: 2026-12-02
+- Branch tip read: `df1c3c7200a02e80b652c0724dcdf072fdd55e28`
+- Verdict: PASS
+- Reply (word for word):
+
+> PASS
+>
+> Plan review 013, round 3. I read branch tip df1c3c7200a02e80b652c0724dcdf072fdd55e28 against origin/main 39d8dd2, with merge base 1eb8f70.
+>
+> **1. The two branch defects from round 2. Both are corrected.**
+> `git diff --name-only ca5bb5f df1c3c7` prints only `docs/PLAN.md`.
+>
+> (1) Plan 3.2: corrected.
+> - docs/tasks/P0-W6a-T1.md:24 names components 01, 07, 09, 10, 12 and 15.
+> - df1c3c7 adds P0-W6a-T1 to exactly those six rows (PLAN.md:243, :250, :252, :253, :255, :258) and to no other row.
+> - The Advances lines of P0-W6a-T2 and P0-W6a-T3 (each card's line 24) both say "No component of `docs/13-build-list.md`". So nothing is owed for them under the rule at PLAN.md:238.
+>
+> (2) The 4.2 row for `scripts/mutation_check.py` and the Owns lines: corrected. Both additions are true and needed.
+>
+> - **P2-W1-T2.**
+>   - The find text at mutation_check.py:80, `elapsed > self._gap_after_s or `, is in sampler.py:81, the gap test.
+>   - The task's Work (PLAN.md:629) replaces that test with "a gap past 3 times [the expected interval] plus 2 s". I6 says "R38 then removes the gap branch", so a fixed `self._gap_after_s` comparison does not survive.
+>   - The path is now in the entry (:627), in 4.4 (:1644) and in the row's Held-by column, with one Work sentence.
+>   - The task's Owns also cover sampler.py, raw.py, rollup.py and rules.py. Any other find text its changes remove in those files (for example the rollup's `self._active_s += interval` or `histogram.add(... interval)`, which its gap rule touches) is covered by "and any other mutant whose `find` text its changes remove".
+> - **P2-W2-T2.**
+>   - The mutant "provider: a process whose I/O read is refused is dropped from the snapshot" (mutation_check.py:199-204) needs `IO_DENIED + "                restricted = True\n"`. That is psutil_provider.py:257-260: `io = io_counters()` … `except psutil.AccessDenied:` / `restricted = True`.
+>   - I17's applied rule (Restricted only when an attribution input is unreadable, or when the owner differs on Linux) is written into the task's Work (:662). It forbids that `restricted = True`, so the find text must go.
+>   - The path is now in the entry (:660), in 4.4 (:1650) and in the row, with one Work sentence. Its "still breaks the same behaviour" is caught by the task's own first test, "A refused I/O read keeps CPU and memory".
+>   - The task's other provider find texts (`- t.idle`, `self._unread += 1`) are not in the separate-reads code.
+> - **One owner per wave.** In the 4.4 lines of P2-W1 (:1643-1645) and P2-W2 (:1649-1652), `scripts/` paths appear only under P2-W1-T2 (platform_check.py, bulk_snapshot.py, mutation_check.py) and P2-W2-T2 (mutation_check.py). No other task of either wave owns the path or a folder above it.
+> - **What the additions change.** They change no size class (each adds a few lines of one mutant; both tasks stay L), no gate item (P0.13 and the 6.x mutation row at :2400 are unchanged), no decision of 5.6 (B6 on P2-W2-T2 is unchanged) and no choice of 5.7 (C1 to C10 at :2016-2025 do not mention the script). They follow I6 and I17 rather than contradicting a ruling.
+> - **The row's last sentence agrees with plan 4.3.** The sentence (:1524) says a later task that removes another find text and whose card does not own the script asks for the script by a change request (4.3). Under 4.3 items 1 to 4 such a task does not edit the script: it files the request, the lead records it and schedules it into the next wave's holder or a new S task, and 4.3 item 2 covers whether the task may merge first. This also covers a task in a wave where another task holds the script (for example P2-W2-T4 on `rules.py` beside P2-W2-T2). The run is judged only at G0 (P0.13); at later gates it is "kept as evidence and not judged" (:2400). I accept the lead's default for P2-W3-T1, P2-W4-T2, P2-W3-T3, P3-W2-T2 and the `core/config.py` change request.
+>
+> **2. The size of P0-W6a-T3 in the lead's STATUS record on origin/main agrees with the card. Plan 3.1 "Size", third case, and prompt 8.1 are met for P0-W6a-T2 and P0-W6a-T3.**
+>
+> - **P0-W6a-T3.** The card's Size row (docs/tasks/P0-W6a-T3.md:13), PD-009 (STATUS.md:653) and the section 10 row (:663) agree:
+>   - L past L at the upper end, about 500 to 630, with procedure about 200 to 280 and tests about 300 to 350.
+>   - Up to about 850 pass the size check.
+>   - Kept whole under PD-009, with the same reason in substance in all three: one procedure file and one test file, so a split is a second task on the same two files a wave later, which delays P0-O2 and takes P0 two waves past its plan (stop rule 9).
+>   - The section 3.1 row (:59) says the same.
+> - **P0-W6a-T2.** It agrees with PD-009 as corrected after round 1: 650 to 950, up to 1,250, and the back-to-back-waves reason.
+>   - Its section 10 row (:662) gives "past L, kept whole under PD-009" by reference and leaves the figures to section 3.1 (:58) and PD-009. This was accepted in rounds 1 and 2, and PD-009, which the row cites, states the figures and the reason.
+> - **P0-W6a-T1.** It is 350 to 520 at :57, :661 and card :13. This is under 600 and needs no exception.
+> - **PD-009 has been read.** Rounds 1 and 2 read it, and this round confirms the condition round 2 set.
+> - **Not a defect, for the lead's next record:** two state cells in section 10 are stale.
+>   - :662 still says "plan review 013 is next".
+>   - :661 says "waits for P0-W6's merges and its card", but P0-W6 is merged at `1eb8f70`.
+>
+> **3. Scope, owners and merge: all clean.**
+> - **df1c3c7 touches no card.** Its only file is docs/PLAN.md, so the three cards and docs/tasks/P0-O2.md are as round 2 read them at ca5bb5f.
+> - **Owns against 4.4.** The Owns lists of the three cards, extracted and sorted, are byte-identical (`cmp`) to the paths of 4.4's P0-W6a lines (PLAN.md:1618-1620): 20 paths, split 16, 2 and 2. `uniq -d` finds no repeated path in the wave.
+> - **The two `git diff --name-only` lists from the merge base 1eb8f70:**
+>   - Branch side: docs/PLAN.md, docs/tasks/P0-O2.md, docs/tasks/P0-W6a-T1.md, docs/tasks/P0-W6a-T2.md, docs/tasks/P0-W6a-T3.md. These are exactly the five expected paths.
+>   - origin/main side: docs/14-baseline-modules.md, docs/STATUS.md, docs/tasks/P0-W6-record-review.md, docs/tasks/plan-review-013.md.
+>   - The two sides share no file. `git merge-tree --write-tree origin/main origin/plan/p0-w6a-cards` printed one tree id (f393f82) and no conflict.
+> - **Everything else is from earlier rounds.** For the rest of the checklists of rounds 1 and 2 (the cards against the template, the fixed rules for T2 and T3, PD-008, P0-O2's two changed places, CQ-33 and CQ-34) I rely on those rounds.
+>
+> I changed nothing, committed nothing and pushed nothing; the worktree is clean at 39d8dd2. Read-only copies of the branch, main and ca5bb5f are in /tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/2d40f986-cca0-4aa7-86c0-502d24a94a79/scratchpad/r3.
+
+**After round 3 (2026-12-02 17:21, lead session 7).** Merged at `bc14c68`. The two stale State cells of section 10 the reviewer notes are corrected in the commit that saves this note.
