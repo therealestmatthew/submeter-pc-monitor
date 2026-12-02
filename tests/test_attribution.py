@@ -8,7 +8,19 @@ from types import SimpleNamespace
 
 import psutil
 import pytest
-from builders import DAY0, HOUR, MB, batch, cpu_total, fake_process, names, proc, sample, snap
+from builders import (
+    DAY0,
+    HOUR,
+    MB,
+    batch,
+    cpu_total,
+    fake_process,
+    names,
+    proc,
+    sample,
+    snap,
+    workload_cpu_total,
+)
 
 from submeter.attribution.rules import (
     RESTRICTED,
@@ -58,7 +70,7 @@ def test_attribution_order_inheritance_and_conservation() -> None:
     group = GroupTotals(cpu_s=0.9, io_read_bytes=None, io_write_bytes=None, processes=1)
     totals = aggregate(batch, assignment, kernel_workloads={"agent:refactor": group})
     polled = [total for total in totals if total.workload != "agent:refactor"]
-    assert sum(total.cpu_s for total in polled) == pytest.approx(
+    assert workload_cpu_total(polled) == pytest.approx(
         cpu_total(sample for sample in batch.processes if sample.key.pid != 15)
     )
     tagged_total = next(total for total in totals if total.workload == "agent:refactor")
@@ -195,7 +207,7 @@ def test_capacity_reconciles_with_a_not_seen_by_polling_term() -> None:
     group = GroupTotals(cpu_s=0.6, io_read_bytes=None, io_write_bytes=None, processes=2)
     totals = aggregate(batch, assignment, kernel_workloads={"agent:run": group})
     capacity = batch.interval_s * batch.logical_cores
-    workloads = sum(total.cpu_s for total in totals)  # the group's 0.6, not the polled 0.3
+    workloads = workload_cpu_total(totals)  # the group's 0.6, not the polled 0.3
     idle, system = capacity - batch.cpu_busy_s, 0.0  # nothing is assigned to System yet
     not_seen = batch.cpu_busy_s - workloads - system
     assert min(capacity, idle, workloads, system, not_seen) >= 0

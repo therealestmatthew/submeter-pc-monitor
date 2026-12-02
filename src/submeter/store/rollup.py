@@ -23,7 +23,7 @@ def bucket_start(timestamp: float, width_s: float) -> float:
     return math.floor(timestamp / width_s) * width_s
 
 
-def _plus(total: int | None, part: int | None) -> int | None:
+def _plus[N: (int, float)](total: N | None, part: N | None) -> N | None:
     """A sum that keeps None for no figure at all, never taking None as 0 (I15)."""
     if part is None:
         return total
@@ -37,6 +37,14 @@ def _io_missing(sample: WorkloadSample) -> int:
         return sample.io_missing
     unread = sample.io_read_bytes is None or sample.io_write_bytes is None
     return sample.processes if unread else 0
+
+
+def _cpu_missing(sample: WorkloadSample) -> int:
+    """The sample's processes with no CPU reading; all of them when its CPU is None and no
+    count was kept with it (CQ-26)."""
+    if sample.cpu_missing is not None:
+        return sample.cpu_missing
+    return sample.processes if sample.cpu_s is None else 0
 
 
 class SeriesAccumulator:
@@ -54,9 +62,11 @@ class SeriesAccumulator:
     ) -> None:
         self._series, self._start, self._width_s = series, start, width_s
         self._logical_cores, self._epoch, self._active_share = logical_cores, epoch, active_share
-        self._covered_s = self._active_s = self._cpu_s = self._memory_weighted = 0.0
+        self._covered_s = self._active_s = self._memory_weighted = 0.0
         self._memory_s = 0.0  # the seconds with a growth-unit memory reading
         self._samples = self._started = self._processes_max = self._io_missing = 0
+        self._cpu_missing = 0
+        self._cpu_s: float | None = None
         self._read: int | None = None
         self._write: int | None = None
         self._memory_min: int | None = None
@@ -71,20 +81,20 @@ class SeriesAccumulator:
         interval = sample.interval_s
         if interval <= 0:
             return
-        cores = sample.cpu_s / interval
+        cores = None if sample.cpu_s is None else sample.cpu_s / interval
         self._covered_s += interval
         self._samples += 1
         self._interval_min = min(interval, self._interval_min or interval)
         self._interval_max = max(interval, self._interval_max or interval)
-        self._cpu_s += sample.cpu_s
+        self._cpu_s = _plus(self._cpu_s, sample.cpu_s)
+        self._cpu_missing += _cpu_missing(sample)
         self._read = _plus(self._read, sample.io_read_bytes)
         self._write = _plus(self._write, sample.io_write_bytes)
         self._io_missing += _io_missing(sample)
         self._started += sample.started
         self._processes_max = max(self._processes_max, sample.processes)
-        if cores >= self._active_share:
-            self._active_s += interval
-        histogram.add(self._cores, histogram.CORES, cores, interval)
+        if cores is not None:  # no CPU figure: no active time and no weight in the histogram
+            self._count_cores(cores, interval)
         memory = sample.memory_bytes
         if memory is None:  # no growth-unit reading: the gauges keep the samples that have one
             return
@@ -94,6 +104,12 @@ class SeriesAccumulator:
         self._memory_min = memory if self._memory_min is None else min(self._memory_min, memory)
         self._memory_last = memory
         histogram.add(self._memory, histogram.MEMORY, memory, interval)
+
+    def _count_cores(self, cores: float, interval: float) -> None:
+        """Count a sample's cores in use in the active time and the cores histogram."""
+        if cores >= self._active_share:
+            self._active_s += interval
+        histogram.add(self._cores, histogram.CORES, cores, interval)
 
     def close(self) -> Bucket | None:
         """The finished bucket, or None if nothing was observed."""
@@ -123,6 +139,7 @@ class SeriesAccumulator:
             interval_max_s=self._interval_max,
             epoch=self._epoch,
             io_missing=self._io_missing,
+            cpu_missing=self._cpu_missing,
         )
 
 
@@ -171,9 +188,12 @@ def merge(buckets: Sequence[Bucket], *, start: float, width_s: float) -> Bucket:
     read: int | None = None
     write: int | None = None
     missing: int | None = None
+    cpu: float | None = None
+    cpu_missing: int | None = None
     for bucket in ordered:
         read, write = _plus(read, bucket.io_read_bytes), _plus(write, bucket.io_write_bytes)
         missing = _plus(missing, bucket.io_missing)
+        cpu, cpu_missing = _plus(cpu, bucket.cpu_s), _plus(cpu_missing, bucket.cpu_missing)
     # The memory histogram's weight is the seconds that had a memory reading, so the mean of
     # means stays exact when some buckets, or some of their samples, had none.
     means = [
@@ -192,7 +212,7 @@ def merge(buckets: Sequence[Bucket], *, start: float, width_s: float) -> Bucket:
         covered_s=covered,
         samples=sum(bucket.samples for bucket in ordered),
         active_s=sum(bucket.active_s for bucket in ordered),
-        cpu_s=sum(bucket.cpu_s for bucket in ordered),
+        cpu_s=cpu,
         io_read_bytes=read,
         io_write_bytes=write,
         started=sum(bucket.started for bucket in ordered),
@@ -209,6 +229,7 @@ def merge(buckets: Sequence[Bucket], *, start: float, width_s: float) -> Bucket:
         interval_max_s=max(highs, default=None),
         epoch=latest.epoch,
         io_missing=missing,
+        cpu_missing=cpu_missing,
     )
 
 

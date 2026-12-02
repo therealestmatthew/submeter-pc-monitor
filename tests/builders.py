@@ -144,6 +144,13 @@ def cpu_total(processes: Iterable[ProcessSample]) -> float:
     return sum(reading for reading in readings if reading is not None)
 
 
+def workload_cpu_total(workloads: Iterable[WorkloadSample]) -> float:
+    """The workloads' summed CPU seconds, where every one of them has a CPU figure."""
+    figures = [workload.cpu_s for workload in workloads]
+    assert None not in figures, "a workload has no CPU figure"
+    return sum(figure for figure in figures if figure is not None)
+
+
 def names(assignment: Mapping[ProcessKey, Attribution]) -> dict[int, str]:
     return {key.pid: value.workload for key, value in assignment.items()}
 

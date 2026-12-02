@@ -232,7 +232,7 @@ def _plus(total: int | None, reading: int | None) -> int | None:
 class _Total:
     """One workload's sums over its polled processes, each kept apart from its missing count."""
 
-    cpu_s: float = 0.0
+    cpu_s: float | None = None
     cpu_missing: int = 0
     memory_bytes: int | None = None
     io_read_bytes: int | None = None
@@ -249,7 +249,7 @@ class _Total:
         if process.cpu_s is None:
             self.cpu_missing += 1
         else:
-            self.cpu_s += process.cpu_s
+            self.cpu_s = process.cpu_s if self.cpu_s is None else self.cpu_s + process.cpu_s
         self.memory_bytes = _plus(self.memory_bytes, process.memory_bytes)
         self.io_read_bytes = _plus(self.io_read_bytes, process.io_read_bytes)
         self.io_write_bytes = _plus(self.io_write_bytes, process.io_write_bytes)
@@ -312,7 +312,7 @@ def aggregate(
     *,
     kernel_workloads: Mapping[str, GroupTotals] = {},
 ) -> tuple[WorkloadSample, ...]:
-    """Total a batch per workload, largest CPU user first.
+    """Total a batch per workload, largest CPU user first, and those with no CPU figure last.
 
     Each figure follows I15: the sum over the processes that gave a reading, with the count of
     those that did not; None when none did, never 0. A tagged workload reports its kernel
@@ -332,4 +332,12 @@ def aggregate(
     samples = (
         total.sample(batch, workload, source(workload)) for workload, total in totals.items()
     )
-    return tuple(sorted(samples, key=lambda sample: -sample.cpu_s))
+    return tuple(sorted(samples, key=_cpu_order))
+
+
+def _cpu_order(sample: WorkloadSample) -> tuple[bool, float]:
+    """Largest CPU first; a workload with no CPU figure after every one with a figure (CQ-24).
+    The sort is stable, so workloads that compare equal keep their order."""
+    if sample.cpu_s is None:
+        return True, 0.0
+    return False, -sample.cpu_s

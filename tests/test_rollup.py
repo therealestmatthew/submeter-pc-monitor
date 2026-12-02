@@ -6,7 +6,16 @@ import random
 from pathlib import Path
 
 import pytest
-from builders import DAY0, HOUR, MB, batch, bucket, workload, workload_store
+from builders import (
+    DAY0,
+    HOUR,
+    MB,
+    batch,
+    bucket,
+    workload,
+    workload_cpu_total,
+    workload_store,
+)
 
 from submeter.store.raw import RawFile
 from submeter.store.rollup import cores_percentile, merge, roll_up, well_covered
@@ -22,7 +31,7 @@ def test_rollups_reproduce_totals_and_percentiles() -> None:
     hour = merge(minutes, start=DAY0, width_s=3600)
     direct = roll_up(samples, width_s=3600, logical_cores=16)[0]
     assert len(minutes) == 60 and minutes[0].covered_s == 60 and well_covered(hour)
-    assert hour.cpu_s == pytest.approx(sum(sample.cpu_s for sample in samples))
+    assert hour.cpu_s == pytest.approx(workload_cpu_total(samples))
     assert hour.cpu_s == pytest.approx(direct.cpu_s) and hour.memory_mean == pytest.approx(
         direct.memory_mean
     )
