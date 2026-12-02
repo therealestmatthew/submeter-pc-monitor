@@ -154,10 +154,65 @@ New with this card; numbered after CQ-32 of `docs/tasks/P0-W6a-T2.md`. The card 
 
 ### Round 1
 
-- Reviewer agent id:
-- Date:
-- Verdict: PASS, CHANGES or BLOCKED
+- Reviewer agent id: afcd148136c5233f4
+- Date: 2026-12-02 17:34
+- Verdict: PASS
 - Reply (word for word):
+
+> PASS
+>
+> P0-W6a-T3 passes all six checks with no defects. Checked on Linux 7.0.0-43-generic in my own worktree, detached at aafa306 (the branch tip). Nothing was committed or pushed. I planted the three faults the card names, one at a time, and restored the file after each; `git status --short` is now empty.
+>
+> 1. **Ownership: pass.** `git diff --name-only 6e94aec origin/task/P0-W6a-T3` prints only `docs/review/ground-windows/probes-procedure.md` and `tests/test_probe_procedure.py`, the two paths on the card's Owns line. B is an ancestor of the tip. Nothing is created under `docs/review/ground-windows/probes/`.
+>
+> 2. **Tests first: pass.**
+>    - `git diff --name-only 6e94aec c7bb24c` prints only `tests/test_probe_procedure.py`. The later commit 6b0cc57 adds only the procedure (263 lines), so the tests did not change after the test-only commit.
+>    - CI run 46984868258 (of c7bb24c, failure as expected):
+>      - checks-linux: ruff check, ruff format and all three mypy steps passed ("Success: no issues found in 59 source files", so no mypy errors). Pytest "7 failed, 295 passed, 4 skipped".
+>      - checks-windows: same, with pytest "7 failed, 296 passed, 3 skipped".
+>      - On both runners the FAILED lines are exactly the seven tests the card names, each a FileNotFoundError on the missing procedure.
+>    - CI run 46985109166 (of 6b0cc57, the last change commit): checks-linux success, "302 passed, 4 skipped"; checks-windows success, "303 passed, 3 skipped".
+>    - Planted faults (card, Tests first, `docs/PLAN.md` 7.2 step 4), each run with `uv run pytest tests/test_probe_procedure.py -q`:
+>      - (a) `sed` deleted `  "exit=$code"` from `Run` (line 60): `test_every_file_starts_with_its_command_and_ends_with_exit` FAILED, "1 failed, 6 passed".
+>      - (b) moved `git commit -m "P0-O2: owner's evidence"` from line 241 to above the `## 9.` heading: `test_the_work_pc_path_commits_nothing` FAILED. `test_the_personal_pc_replaces_names_and_checks_before_the_commit` also fails, because the commit line has left step 9: "2 failed, 5 passed".
+>      - (c) `bulk-snapshot.txt` changed to `bulk.txt` on line 126: `test_the_procedure_saves_each_file_the_screen_reads` FAILED. `test_the_check_run_uses_the_plans_commands` also fails: "2 failed, 5 passed".
+>    - In every case the named test fails. Card Acceptance 5's "1 failed" holds when only the named test is run, as the builder did with `-k`. I record the extra failures as expected side effects, not defects.
+>
+> 3. **Acceptance: pass.**
+>    - 1: `uv run pytest tests/test_probe_procedure.py -q -rfE` gives "7 passed in 0.16s".
+>    - 2: the seven checks at the tip on Linux:
+>      - `uv sync`: ok
+>      - `ruff check`: "All checks passed!"
+>      - `ruff format --check`: "189 files already formatted"
+>      - mypy, mypy `--platform win32`, mypy `--platform linux`: each "Success: no issues found in 59 source files"
+>      - `pytest`: "302 passed, 4 skipped"
+>      - CI 46985109166 passed in checks-windows and checks-linux.
+>    - 3 and 4: see checks 1 and 2.
+>    - 5: see check 2.
+>    - 6: `grep -n -E 'git (add|commit|push|switch -c)'` gives lines 220, 231, 241 and 242. `grep -n '^## 9\.'` gives line 215, "## 9. Personal PC only: read, replace the names, check, commit and push". Every git line comes after it.
+>    - 7: `grep -n -i -E 'runas|-verb|sudo|start-process'` prints nothing.
+>    - 8: `git ls-files --eol` shows `i/lf w/lf` for both files.
+>    - I also read the procedure against the card's Provides heading by heading, against `docs/PLAN.md` 6.2 step 4 (`Save` lines 2108-2117 and the commit block) and against `docs/tasks/P0-W6a-T2.md` (Uses, Provides):
+>      - The ten check commands and names match the plan's `Save` block.
+>      - `Run` and the Defender query are copied unchanged from `step1-procedure.md` (lines 52-69 and 114-125).
+>      - The bash line for Claude Code is the card's text, word for word.
+>      - The file names and the summary command match P0-W6a-T2's card.
+>      - The strings the procedure quotes exist in the probes: "running as: a standard user", "trigger: fires", "the delete FAILED", `\SubmeterAutostartProbe`, "administrator or root:", and "not scanned" in replace_names' last line.
+>
+> 4. **Rules: pass.**
+>    - No `pyproject.toml` or `uv.lock` change (the diff has only the two owned paths).
+>    - Fixed rule 1 (observe only): the only things removed are the procedure's own output (restore lines limited to the probes folder) and, if the probe could not delete it, the probe's own task.
+>    - Fixed rule 2 (no administrator rights): nothing elevates (Acceptance 7). A window started normally is required, and so are VS Code and Claude Code. A request to elevate or a block by security software stops the run, which the opening (line 19) and the work-PC ending (line 206) both say.
+>    - Fixed rule 3 (nothing leaves the machine): the only push is in step 9, on the personal PC, after `replace_names` and the `git grep --cached` name check.
+>    - The tests hold no real names and import nothing from `scripts/`. This is not a gate harness.
+>
+> 5. **Line endings and size: pass.** Both files are new, ASCII and LF, so no file shows every line changed without a content change. The diff is 575 added lines (263 + 312): under 600, and under the card's own 850-line allowance for this branch.
+>
+> 6. **Report: pass.** `git log -1 --format=%B origin/task/P0-W6a-T3` (aafa306) has every heading of the report format in section 3.4.1, in order: Report, Base commit/Branch/Working copy, Round, Test-only commit, Change commits, Checks, CI, Files changed, docs/14, Change requests, Questions for the lead, Timings, Processes stopped. The builder added "Acceptance" and "Builder's choices" between Files changed and docs/14. The docs/14 entry proposes a new bullet for `tests/test_probe_procedure.py`, after the `tests/test_probe_bulk.py` bullet (`docs/14-baseline-modules.md` line 475), and it describes the seven tests accurately. CQ-33 and CQ-34 were built at their defaults (the PowerShell one-liner for Claude Code is present; `probes-start.txt` is saved).
+>
+> Files reviewed:
+> - /code/submeter-pc-monitor/submeter-pc-monitor-extract/.claude/worktrees/agent-afcd148136c5233f4/docs/review/ground-windows/probes-procedure.md
+> - /code/submeter-pc-monitor/submeter-pc-monitor-extract/.claude/worktrees/agent-afcd148136c5233f4/tests/test_probe_procedure.py
 
 ### Round 2
 
