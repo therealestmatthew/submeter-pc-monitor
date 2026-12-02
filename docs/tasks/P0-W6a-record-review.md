@@ -84,3 +84,64 @@ Range: B `6e94aec84779f1a522c80ff400104699379bbdce` to the record `97e13b0` (`Re
 > I changed no file, committed nothing and pushed nothing. My working copy (/code/submeter-pc-monitor/submeter-pc-monitor-extract/.claude/worktrees/agent-ae7e32ce5cbfed125) is clean at 97e13b0.
 
 **After round 1 (2026-12-02 18:07, lead session 7).** The defect is corrected in `docs/STATUS.md` by the commit `Correct the record of P0-W6a after its review's round 1`: section 1's next action now says the gate is not entered, lists the reviewer's five steps in order (P0-O1 on the personal PC and its branch; the work PC's words; the review and merge of `owner/P0-O1`; the administrator-account point; only then the gate commit), and the Wave field and the decision log say the same. The two stale State cells of section 3.3 (`plan/p0-w5-cards`, `plan/p0-w6a-cards`) are struck through.
+
+## Round 2
+
+- Reviewer agent id: a2b738bf406ebbc57
+- Date: 2026-12-02
+- Branch tip read: `85b1cf20d45d3f4cf1912092617045c33eeb7250`
+- Verdict: PASS
+- Reply (word for word):
+
+> PASS
+>
+> I found no defects. The round 1 defect is fixed: section 1's "Next action" now keeps gate P0 closed until P0-O1 is done, as plan 6.2's Entry rule and prompt 7 step 1 require. Nothing in the changed rows is untrue, and nothing gives the owner less than the plan does.
+>
+> Checklist for this round (range 6e94aec..85b1cf2; R = 97e13b0, its correction is 85b1cf2):
+>
+> 1. **Section 1 "Next action", the Wave field and the 18:07 entry of 7.13: pass.**
+>    - Diff checked: `git diff 97e13b0 85b1cf2 -- docs/STATUS.md`.
+>    - **Gate not entered.** The row says "Gate P0 is NOT entered yet: plan 6.2's entry rule needs P0-O1 done first, since only the phase's last owner task, P0-O2, runs at the gate commit". This matches PLAN.md 6.2 Entry ("…or is the phase's last owner task, which runs at the gate commit (step 4)") and the list in step 5 ("P0-O2, P1-O1, …"). It also matches prompt 7 step 1 and prompt 5.7 step 7.
+>    - **Order.** The row's order is: (1) the personal PC, then (2) the work PC, then (3) review and merge, then (4) the administrator-account point and failing checks, then (5) G0 and P0-O2, then (6) E, review, verdict and the owner's decision. Plan 6.4 says each owner task runs "first on the personal Windows 11 PC … and then on the work PC", and prompt 7 steps 2 to 8 follow this order.
+>    - **Commits for each run.** All match plan 3.1 "Owner tasks", the P0-O1 card's Work line, 6.4 and STATUS 3.1 row P0-O1 (line 65).
+>      - Personal PC at `e17cd5b`: `git log -1 e17cd5b` gives "Merge P0-W1-T2: Step-1 helper scripts…". That is the P0-W1 integration commit (section 4, I of P0-W1), and `git ls-tree e17cd5b docs/review/ground-windows/` holds step1-procedure.md.
+>      - Work PC at `e6b2791c1d3da17b4c3d1ddb8bce3b5c8c62eb74`: `git log` gives "Merge P0-W3-T4: The step-1 summary screen", and `scripts/probes/owner_summary.py` exists at that commit.
+>      - P0-O2 runs at G0 on both PCs by probes-procedure.md, which exists at HEAD.
+>    - **Who reviews and merges `owner/P0-O1`.** A code reviewer under prompt 3.5's owner-task checks, then the lead merges on its own folder (prompt 6.5; plan 6.2 step 5). This is correct.
+>    - **Work PC words.** One word per item, recorded with that commit and the date in a table "Work PC results by word" in section 5, with nothing committed or pushed. This is as plan 6.2 step 4 requires ("section 5 for P0 … and for P0-O1's work PC run also the commit").
+>    - **Administrator-account point.** It is settled "before P0-O1's evidence is judged", which matches the text of STATUS 7.16 item 3 (line 585). It also comes before P0-O2 by the row's order.
+>    - **Failing checks.** A failing check becomes a fix task unless the owner rules it acceptable. This matches Q3 (STATUS line 243) and P0.2(b).
+>    - **Stop rules cited.**
+>      - Rule 11 fits: nothing can be dispatched and everything waits on the owner.
+>      - Rule 2 is quoted correctly: probe 2's trigger on either machine stops the build before P2 (P0.9).
+>      - Rule 3 is quoted correctly: probe 1 step a or b failing stops the build (P0.8).
+>      - "No task of P1 before the owner's approval" matches plan 6 and prompt 7.
+>    - **B16.** It is not mentioned, but it is decided (STATUS section 6, line 189), so the gate's list of rulings still due at P0 needs nothing for it here.
+>    - **Wave field.** "gate P0 follows once the owner has run P0-O1 (plan 6.2, Entry; section 1, Next action)" agrees with the Next action and points to it for the full condition.
+>    - **New 7.13 entry (18:07).** "the gate commit is named only after its evidence is merged and the work PC's words are recorded" agrees with the Next action, and no owner decision is taken. The 18:00 entry is kept as history, and the 18:07 entry corrects it.
+>    - **Non-blocking observations** (none contradicts the plan, so I count none as a defect):
+>      - (a) The row does not cite stop rules 4 and 5, or P0.3's Defender event, which can stop the build during P0-O1 itself, on the work PC above all. Prompt section 1 binds anyway, and STATUS 7.13 (14:16) and the P0-O1 card already say so.
+>      - (b) The row puts the work PC run before the merge of `owner/P0-O1`. The plan does not require that; it is stricter, not looser.
+>      - (c) Step (5) omits prompt 7 step 2's entry of `gate/P0` and `evidence/P0` in section 3.3. It does cite prompt section 7.
+>      - (d) The lead's note at docs/tasks/P0-W6a-record-review.md:86 says it lists "the reviewer's five steps in order". Its list puts the work PC before the merge, while the reviewer's numbering put the merge second.
+>
+> 2. **The two struck-through State cells of section 3.3: pass.**
+>    - `plan/p0-w5-cards`: `git rev-parse 69de7bd^2` gives 55c7c236…, subject "Merge plan/p0-w5-cards: …", dated 2026-12-02 11:31:05. `git ls-remote origin 'refs/heads/plan/*'` gives the tip 55c7c236afae…. The new cell reads "merged at `69de7bd`; branch tip `55c7c23`. ~~not merged;~~ …".
+>    - `plan/p0-w6a-cards`: `git rev-parse bc14c68^2` gives df1c3c72…, subject "Merge plan/p0-w6a-cards: …", dated 2026-12-02 17:20:51. ls-remote gives the tip df1c3c7200a0…. The new cell reads "merged at `bc14c68`; branch tip `df1c3c7`. ~~open; pushed, tip `c862dec` (…);~~ …".
+>    - Both merges are in the history of HEAD (`git branch --contains 69de7bd` lists main, and `git rev-list HEAD` holds both). The old text is kept under `~~`, as section 14 requires.
+>
+> 3. **Scope of 85b1cf2, merge parents, and the rest of round 1: pass.**
+>    - `git show --stat 85b1cf2` changes only docs/STATUS.md (+6 −5) and docs/tasks/P0-W6a-record-review.md (+86, new).
+>    - No row is deleted. The 5 removed lines (Updated, Wave, Next action, the `plan/p0-w6a-cards` row, the `plan/p0-w5-cards` row) each come back as a line with the same key. The sixth added line is the new 18:07 entry of 7.13.
+>    - Merge parents, checked by `git rev-parse`:
+>      - 977bf63^1 = 7633e8d (Review P0-W6a-T1 round 1), ^2 = dbcd49b (Report P0-W6a-T1)
+>      - c460c2e^1 = 977bf63, ^2 = 41fa114
+>      - 2f8a241^1 = c460c2e, ^2 = aafa306
+>      These match round 1 item 2.
+>    - `git log --oneline 6e94aec..85b1cf2` shows only 85b1cf2 added since round 1's range.
+>    - `git ls-remote origin` shows main at 2f8a241 and no owner/, gate/ or evidence/ branch, so R and its correction are not pushed (prompt 5.7 step 3).
+>    - For round 1's other checklist items (1 and 3 to 17: merges inside Owns, other commits, docs/14, RQ-66, CI, sections 3.1, 3.2, 3.3 tips, 4, 7.8, owner-reserved decisions, 7.13, 10, 11, 12, no row deleted) I rely on round 1. 85b1cf2 touches none of what they checked except the cells reviewed above.
+>
+> I changed no file, committed nothing and pushed nothing. One command was blocked by my hook ("a checker only reads CI runs"); I got the same facts with `git rev-parse` and `git log -1`. My working copy, /code/submeter-pc-monitor/submeter-pc-monitor-extract/.claude/worktrees/agent-a2b738bf406ebbc57, is clean at 85b1cf2.
+
+**After round 2 (2026-12-02 18:10, lead session 7).** The record is pushed with this note. The reviewer's four observations are met in the same commit where they ask for something: section 1's next action now names stop rules 4 and 5 and gate item P0.3 for the owner's runs, and the section 3.3 rows of `gate/P0` and `evidence/P0` at the gate commit. On (d): the lead's note above says "the reviewer's five steps in order"; the lead's list puts the work PC run before the merge of `owner/P0-O1`, where the reviewer's numbering put the merge second; the plan fixes neither order, and the lead's is the stricter.
