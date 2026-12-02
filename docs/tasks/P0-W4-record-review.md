@@ -119,3 +119,88 @@ Range: B `367f59a2089f417474f4a48cb2cca82aae46fd77` to the record `5370aa0` (`Re
 > - The review hook refused `uv`, shell loops, `$(…)` and `git worktree list`. So I did not run the seven checks myself; the counts rest on the CI logs.
 > - One CI log is saved as `/tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/e30c85d1-93b4-43e1-8c9b-a29f17355ddf/scratchpad/rec-w4-i.log`, together with copies of STATUS, the prompt and the plan at R.
 > - I changed no file in the repository, committed nothing and pushed nothing. My working copy (`/code/submeter-pc-monitor/submeter-pc-monitor-extract/.claude/worktrees/agent-a324b31b3fcfa43e3`) is at 5370aa0 and `git status --porcelain` prints nothing. I did not touch the lead's checkout.
+
+## Round 2
+
+- Reviewer agent id: a14a055a034843f65
+- Date: 2026-12-02
+- Branch tip read: `e918d435c443d7ba1dfc3b9b4684c97728d73580`
+- Verdict: CHANGES
+- Reply (word for word):
+
+> CHANGES
+>
+> All six round 1 defects are now corrected, and every corrected fact matches git or CI. Three new defects remain in `docs/STATUS.md` at e918d43. Two of them were written or left stale by the correction commits.
+>
+> 1. **`docs/STATUS.md`:128 (section 4, row P0-W4, "Record review" cell): stale since e918d43.**
+>    - It still reads: "round 1 CHANGES (reviewer a324b31b3fcfa43e3), six defects of bookkeeping in this file, none corrected yet … Lead session 7 corrects them and asks for round 2".
+>    - e918d43 corrected them but has no hunk at this line (`git diff e918d43^ e918d43 -- docs/STATUS.md`: hunks only at 6, 59, 372, 482, 550, 567, 613 and 629).
+>    - Three other places at the same commit say they are corrected: section 1 (Updated and Next action), the decision-log entry of 08:34 (line 486), and `docs/tasks/P0-W4-record-review.md` ("State on 2026-12-02 08:34").
+>
+> 2. **`docs/STATUS.md`:16 (section 1, "Lead session") and :634 (section 13, row 6): session 6's end is wrong.**
+>    - Both give session 6 as ended at 2026-12-01 10:44. Row 6 says why: the restart, and "two agents were running and are lost with the restart".
+>    - The record shows otherwise:
+>      - Session 6 made three more commits: a770c9d (2026-12-01 10:51:41), de1657f (10:52:03) and c641efd (2026-12-02 08:32:05). All carry the same `Claude-Session` trailer as 0b9c377 and 5370aa0 (`git log --format='%h %ad %(trailers:key=Claude-Session,valueonly)'`: session_016eHRmWPoraxkMPP8wyJmz1).
+>      - The 7.13 entry of 2026-12-02 08:32 (line 484) says "the machine was not restarted" and "This is the last commit of lead session 6".
+>      - Section 1's Updated field calls c641efd "lead session 6's last commit".
+>      - Neither agent was lost: plan/p0-w5-cards reached `origin` at e304204 (`git ls-remote`), and round 1 replied (7.15, the paragraphs added at 10:51 and 10:52).
+>    - Prompt 5.7 ("End the session", step 2) asks for the real end time. Row 6's Ended and "Why it ended" cells need striking through and replacing (section 14). e918d43 wrote section 1's "ended 2026-12-01 10:44" again.
+>
+> 3. **`docs/STATUS.md`:54 (section 3.1, P0-W5-T3) and :574 (section 10, its State cell): the hold is not recorded.**
+>    - The 08:34 decision (line 486) holds P0-W5-T3 until the owner answers the K43 question. CR-002 (line 555) says the same: "the task is held until the owner answers that one question". So does Next action.
+>    - Section 3.1 still has State `not started`, with "Blocked by" giving only "its card: not yet written or reviewed". Section 10 has "not started (waits for its card)".
+>    - The task's own rows thus disagree with CR-002. Prompt 5.2 step 2 holds a task on its blocker, and a session resuming from 3.1 (prompt 9) would find no owner question there.
+>    - "Not yet written" is also out of date: the card exists on `plan/p0-w5-cards` at e304204 (`git diff --name-only origin/main...origin/plan/p0-w5-cards` lists `docs/tasks/P0-W5-T3.md`).
+>
+> **Not a defect, noted:** CR-002's reason says "every local run of the seven checks on Linux has been on Python 3.14.5 (RQ-43)". The plan writer ran them on 3.13.13 in a scratch copy with the pin added (line 539). Without the pin the statement holds, so I do not count it.
+>
+> **Checklist (record commit after a wave, round 2, range 367f59a..e918d43)**
+>
+> 1. **Round 1's six defects, each checked against git or CI: all corrected.**
+>    - **Defect 1:** met by a770c9d. `docs/STATUS.md`:119 is the 3.3 row for `plan/p0-w5-cards`, giving writer aa6a9a53e2db4d91a and tip `e304204`. `git ls-remote origin 'refs/heads/plan/*'` gives the tip e3042040d5cb…. The six changed paths in the row equal `git diff --name-only origin/main...origin/plan/p0-w5-cards`. All ten plan branches on `origin` now have rows.
+>    - **Defect 2:** `docs/STATUS.md`:573 strikes "merged next" and gives "merged at `e6b2791` on 2026-12-01 10:24". `git log -1 --format='%ad %P' e6b2791` gives 2026-12-01 10:24:17, with parents 2cee23c and e16aebb.
+>    - **Defect 3:** `docs/STATUS.md`:375 (RQ-41) now lists the Imported-by cell of `providers.psutil_provider`.
+>      - `git show 367f59a:docs/14-baseline-modules.md` line 68 ends "| cli |", and at 5370aa0 line 68 ends "| cli, store.files |".
+>      - `src/submeter/store/files.py`:25 is `from submeter.providers.psutil_provider import boot_id, start_stamp`.
+>    - **Defect 4:** `docs/STATUS.md`:62 strikes 10:26 and gives 10:24, with 10:26 as the naming time. The merge date is as in defect 2, and line 479 (the 7.13 entry of 10:26) records the naming.
+>    - **Defect 5:** `docs/STATUS.md`:619 strikes the old sentence and gives one Linux skip from P0-W2 to P0-W3 and three since P0-W4.
+>      - `gh run view 46681238111 --log` on head a9a0397, checks-linux, shows SKIPPED at `tests/test_probe_job_object.py:143`, `tests/test_probe_owner_summary.py:721` and `tests/test_psutil_provider.py:102`, then "249 passed, 3 skipped, 1 xfailed".
+>      - The lead's Linux merge checks at lines 50-51 also show 3 skipped.
+>      - Before P0-W4 there was one skip: B's checks give "148 passed, 1 skipped" (line 128), and line 615 says P0-W3 added none.
+>    - **Defect 6:** CR-002 is at `docs/STATUS.md`:555, and section 10's row of P0-W5-T3 cites it at line 574. Its content is checked under item 3; the hold it states is defect 3 above.
+> 2. **Commits after R (5370aa0..e918d43): all of the kinds prompt section 4 allows; no row deleted.** Checked myself.
+>    - Commit kinds (`git log --name-status`):
+>      - 0b9c377: STATUS only (end of a lead session).
+>      - a770c9d: STATUS only (a branch row, section 4's table row "Dispatches, branches").
+>      - de1657f: STATUS plus the new `docs/tasks/P0-W4-record-review.md` (the record's review note, 5.7).
+>      - c641efd: STATUS only (the owner's instruction).
+>      - e918d43: STATUS plus 2 added lines in the review note. `git diff de1657f e918d43` on the note shows only the added "State" paragraph; the round 1 reply is untouched.
+>    - No row deleted: `git diff 5370aa0 e918d43 -- docs/STATUS.md` removes 10 lines. Each is the same row changed in place:
+>      - section 1's Updated, Lead session and Next action;
+>      - P0-O1, with its old time struck through;
+>      - section 4's P0-W4, where the review cell was filled in;
+>      - RQ-41, text added;
+>      - section 10's P0-W3-T4, struck through;
+>      - section 10's P0-W5-T3, text added;
+>      - section 12's sentence, struck through;
+>      - section 13 row 6, filled in.
+> 3. **What the corrections wrote: holds except defects 1 to 3.** Checked myself.
+>    - CR-002 against the 7.13 entry of 10:08 (line 470): finding (2) of the walkthrough is that nothing pins Python's minor version and that CI gets 3.13.13 while local runs get 3.14.5. CR-002's cause, paths and reason agree.
+>    - CR-002 against the entry of 10:34 (line 481): the lead's decision, no dependency, no ruling changed, and `docs/11-language.md` and CI name 3.13 (`docs/11-language.md`:5-7). CR-002's decided-by cell agrees.
+>    - Plan 4.3, items 3 and 4:
+>      - CR-002 has the next free id after CR-001 and follows the format at line 552.
+>      - The paths `.python-version` and `tests/test_project.py` are owned by neither P0-W5-T1 nor P0-W5-T2 (`docs/PLAN.md`:1600-1601).
+>      - It is not a contract-file request: `pyproject.toml` and `uv.lock` are unchanged.
+>      - It is scheduled as a new task of size S in the next wave.
+>    - Plan 4.3 item 6 does not apply: K43 (`docs/PLAN.md`:2888) is a risk row, not a decision of 5.6 or a choice of 5.7. Holding the task for the owner's choice is the more cautious reading and contradicts no rule.
+>    - Section 13 row 7 (line 635, start 2026-12-02 08:33): consistent with c641efd at 08:32:05 and with e918d43 at 08:34:22, the session's first commit (prompt 0 step 3).
+>    - Section 1:
+>      - Updated, Wave, Base commit and Next action agree with git, including plan review 010 as the next free number (`docs/tasks/` ends at `plan-review-009.md`).
+>      - The "Lead session" field is wrong as in defect 2.
+> 4. **Task merges, plan merges, docs/14 hunks other than RQ-41, CI facts at B, I and e6b2791, and the commit kinds up to R: I relied on round 1.**
+>    - I re-checked only e6b2791's date and parents, the docs/14 line 68 hunk, and the Linux skips of CI run 46681238111.
+>    - `git log --oneline 367f59a..5370aa0` shows the same commits round 1 listed, and no commit before R changed after round 1 (R is an ancestor of e918d43).
+>
+> I changed no file, committed nothing and pushed nothing. My working copy, `/code/submeter-pc-monitor/submeter-pc-monitor-extract/.claude/worktrees/agent-a14a055a034843f65`, is clean: `git status --porcelain` prints nothing. The only file I wrote is a copy of STATUS at e918d43 for reading, `/tmp/claude-1000/-code-submeter-pc-monitor-submeter-pc-monitor-extract/2d40f986-cca0-4aa7-86c0-502d24a94a79/scratchpad/status.md`. I did not touch the lead's checkout.
+
+**After round 2 (2026-12-02 11:27, lead session 7).** The three defects are corrected in `docs/STATUS.md` by the commit `Correct the record of P0-W4 after its review's round 2`: the "Record review" cell of section 4's row; the end of lead session 6 in section 1 and in section 13's row 6; the hold of P0-W5-T3 in sections 3.1 and 10 (recorded, and lifted by the owner's answer of the same day, section 7.16). The two-round limit is reached without a PASS; the lead asks for no third round and goes on by its own decision under the owner's standing instruction (`docs/STATUS.md` 7.13).
