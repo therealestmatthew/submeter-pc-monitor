@@ -2,6 +2,8 @@
 
 Range: B `367f59a2089f417474f4a48cb2cca82aae46fd77` to the record `5370aa0` (`Record P0-W4`). Each reply is copied word for word. "Branch tip read" below is the record commit the reviewer read.
 
+**State on 2026-12-02 08:34, lead session 7: defects 2 to 6 of round 1 are corrected in `docs/STATUS.md` by the commit `Correct the record of P0-W4 after its review's round 1` (defect 2: section 10's row of P0-W3-T4; 3: RQ-41; 4: the P0-O1 row; 5: section 12; 6: CR-002 in section 8, cited in section 10); defect 1 was met by `a770c9d`. Round 2 is asked of a fresh plan reviewer on the range from `367f59a` to that commit.**
+
 **State when lead session 6 ended: round 1 returned CHANGES with six defects, all bookkeeping in `docs/STATUS.md`. None is corrected yet. Lead session 7 corrects them and asks for round 2 (`docs/STATUS.md` 7.15). Defect 1 (no branch row for `plan/p0-w5-cards`) was already met by commit `a770c9d`.**
 
 ## Round 1
