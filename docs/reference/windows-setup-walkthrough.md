@@ -340,8 +340,8 @@ It asks for the passphrase. Should print a line ending `* [new branch]      owne
 | Results | Saved, committed, pushed | Read on screen, told to the lead in one word each |
 | GitHub access | SSH key, can push | Anonymous HTTPS, **no key, no sign-in, cannot push** |
 | Commits | One branch per owner task | **None, ever** |
-| A request for an administrator | Your decision | **Stop** |
-| A block or prompt from security software | Your decision | **Stop** |
+| A request for an administrator | Your decision while installing the tools of Part 1; during step 1 and every later owner task, **stop** | **Stop** |
+| A block or prompt from security software | Your decision while installing the tools of Part 1; during step 1 and every later owner task, **stop** | **Stop** |
 | When | Now | Setup, then the run at the commit the lead named (2.14) |
 
 Your rule, in your words: "I will not commit or push anything to a non ECR from my work PC". Nothing below commits, pushes, signs in, or copies anything off the PC.
@@ -581,8 +581,8 @@ Source: https://docs.github.com/en/authentication/connecting-to-github-with-ssh/
 | `LF will be replaced by CRLF`, or the reverse, at `git add` | personal | Normal. See step 1.17. |
 | A different number of tests than CI | both | First check you compared with the CI run of the same commit. If so, it is a finding: tell the lead, fix nothing. |
 | `git status --short` lists files after the checks | both | It should be empty. Tell the lead which files (on the work PC: in your own words). |
-| A UAC prompt (a request for an administrator) | both | Personal PC: your call; Portable Git and the uv installer avoid it. **Work PC: answer No and stop.** |
-| Defender, SmartScreen, AppLocker, "blocked by your organization", a file that vanishes | both | Personal PC: your call. **Work PC: stop.** On either, never add an exclusion: that needs an administrator and changes the PC's security settings. |
+| A UAC prompt (a request for an administrator) | both | Personal PC: your call while installing the tools of Part 1; Portable Git and the uv installer avoid it. During step 1 or a later owner task, the procedure's stop rules apply on the personal PC too: answer No, **stop and tell the lead.** **Work PC: answer No and stop.** |
+| Defender, SmartScreen, AppLocker, "blocked by your organization", a file that vanishes | both | Personal PC: your call while installing the tools of Part 1. During step 1 or a later owner task, the procedure's stop rules apply on the personal PC too: a Defender or attack surface reduction event naming python.exe, a quarantined file or a block by policy means **stop, tell the lead, and never work round it** (`docs/tasks/P0-O1.md`, Work items 5 and 9). **Work PC: stop.** On either, never add an exclusion: that needs an administrator and changes the PC's security settings. |
 | `SSL certificate problem` (git) or `invalid peer certificate` (uv) | work | **Stop.** The company inspects encrypted traffic. Never switch checking off. Git and uv each have a setting to trust the certificates Windows already trusts (`http.sslBackend schannel`; `UV_SYSTEM_CERTS`), but whether to use them on this PC is for you and the lead to decide, not something to try on the spot. |
 | Everything is slow the first time | both | Antivirus scans the new Python folder and every small file the tests write. Later runs are faster. |
 
@@ -592,7 +592,7 @@ Nothing in this guide was run on Windows: it was written on Linux from the repos
 
 **Personal PC**
 
-1. Whether your account is an administrator-capable one. The cards say "the signed-in standard user". Step 1 only proves that the window is not elevated. To see: `whoami /groups | Select-String "S-1-5-32-544"` prints a line if your account belongs to Administrators. If it does, tell the lead before you push the results.
+1. Whether your account is an administrator-capable one. The cards say "the signed-in standard user". Step 1 only proves that the window is not elevated. To see: `whoami /groups | Select-String "S-1-5-32-544"` prints a line if your account belongs to Administrators. If it does, tell the lead before you push the results. On 2026-12-02 you answered that the personal PC's account is an administrator account, run without elevation; `docs/STATUS.md` section 7.16 says what follows from it.
 2. Whether the Git installer raises a UAC prompt for your account (step 1.2).
 3. That `ssh -V` exists (Windows 11 normally ships the OpenSSH client; installing it when missing needs an administrator, so use Git's own instead).
 4. That port 22 is open on your network (step 1.8), else step 1.9.
