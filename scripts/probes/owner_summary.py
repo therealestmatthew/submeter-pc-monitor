@@ -26,9 +26,9 @@ P0-O2's screen, after the steps of docs/review/ground-windows/probes-procedure.m
 check run's files under `checks/` (docs/PLAN.md 6.2 step 4) and the probes' files: the integrity
 level, the seven checks, the platform check and Defender as P0-O1's screen does; `8-marked` is
 `pass` with exit=0, or exit=5 with a pytest summary of deselected tests only; probe 1 in each
-shell is `pass` or `fail` from its `B1: ` line; probe 2's trigger is `fired` or `not fired`
-from its `trigger: ` line, only in a run the probe marks as a standard user's and not as "not
-evidence"; probe 3 is `scheduled task` or `Run key` from its `B3: ` line. Rule 1 applies first
+shell is `pass` or `fail` from its `B1: ` line; probe 2's trigger is `fired` or `not fired`,
+read from its `trigger: ` line only in a run the probe marks as a standard user's and not as
+"not evidence"; probe 3 is `scheduled task` or `Run key` from its `B3: ` line. Rule 1 applies first
 to every item, and a word the file cannot give is `unavailable` with the reason; probes 2 and 3
 never read `fail`.
 
