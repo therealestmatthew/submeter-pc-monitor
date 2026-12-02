@@ -12,14 +12,18 @@ Four cases need care, and each is handled here and nowhere else:
   wall-clock step does not change the answer there;
 - a pid that has been reused, which is a different process because identity
   is pid plus start time;
-- a CPU reading that is None, which is no baseline: the process is credited 0
-  for the interval on either side of it, as an older process seen for the first
-  time is (R57);
+- a CPU reading that is None: when it is the current reading the interval has
+  no CPU figure for the process, None, which aggregate() counts among the
+  members missing CPU (I16); when it is the earlier one it is no baseline, and
+  the next reading is credited 0, as an older process seen for the first time
+  is (R57);
 - a sleep or stall, where the interval was not observed and must be recorded
-  as a gap instead of one enormous sample.
+  as a gap instead of one enormous sample. A gap credits 0 CPU to a process with
+  a reading, and None to one without (I16). What a gap credits a process with a
+  reading is R38's gap rule, which P2-W1-T2 rewrites.
 
 Every credited CPU delta is capped at the interval times the logical cores, and
-the batch counts the capped samples.
+the batch counts the capped samples. A None is never capped.
 
 The optional per-process gauges and stamps are copied to the sample as read. The
 GPU busy seconds are not: the counters hold a cumulative figure and the sample an
@@ -87,7 +91,7 @@ class Sampler:
         for process in snapshot.processes:
             before = known.get(process.key)
             cpu_s, read, write = self._credit(process, before, snapshot, previous, gap)
-            if cpu_s > limit:
+            if cpu_s is not None and cpu_s > limit:
                 cpu_s, capped = limit, capped + 1
             samples.append(self._sample(process, before, cpu_s, read, write))
         return SampleBatch(
@@ -111,25 +115,42 @@ class Sampler:
         snapshot: Snapshot,
         previous: Snapshot,
         gap: bool,
-    ) -> tuple[float, int | None, int | None]:
+    ) -> tuple[float | None, int | None, int | None]:
         """The CPU seconds and I/O bytes the process is credited with for this interval."""
+        born = not gap and before is None and _born_since(now, snapshot, previous)
+        cpu_s = Sampler._cpu(now, before, gap=gap, born=born)
         if gap:
-            return 0.0, _zero(now.io_read_bytes), _zero(now.io_write_bytes)
+            return cpu_s, _zero(now.io_read_bytes), _zero(now.io_write_bytes)
         if before is not None:
-            cpu_s = 0.0  # a None on either side is no baseline
-            if now.cpu_s is not None and before.cpu_s is not None:
-                cpu_s = max(0.0, now.cpu_s - before.cpu_s)
             read = _delta(now.io_read_bytes, before.io_read_bytes)
             return cpu_s, read, _delta(now.io_write_bytes, before.io_write_bytes)
-        if _born_since(now, snapshot, previous):
-            return now.cpu_s or 0.0, now.io_read_bytes, now.io_write_bytes
-        return 0.0, _zero(now.io_read_bytes), _zero(now.io_write_bytes)
+        if born:
+            return cpu_s, now.io_read_bytes, now.io_write_bytes
+        return cpu_s, _zero(now.io_read_bytes), _zero(now.io_write_bytes)
+
+    @staticmethod
+    def _cpu(
+        now: ProcessCounters, before: ProcessCounters | None, *, gap: bool, born: bool
+    ) -> float | None:
+        """The CPU seconds the process is credited with, None when it has no reading now."""
+        if now.cpu_s is None:
+            return None  # no reading now: no CPU figure, counted as missing by aggregate (I16)
+        if gap:
+            return 0.0  # the gap rule (R38)
+        if before is not None:
+            cpu_s = 0.0  # a None before is no baseline: credit 0 (R57)
+            if now.cpu_s is not None and before.cpu_s is not None:
+                cpu_s = max(0.0, now.cpu_s - before.cpu_s)
+            return cpu_s
+        if born:  # born in the interval: all of its CPU belongs here
+            return now.cpu_s
+        return 0.0  # older, seen for the first time: no baseline yet
 
     @staticmethod
     def _sample(
         now: ProcessCounters,
         before: ProcessCounters | None,
-        cpu_s: float,
+        cpu_s: float | None,
         read: int | None,
         write: int | None,
     ) -> ProcessSample:
