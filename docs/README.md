@@ -55,6 +55,7 @@ What gets made, in what order, and the whole specification as one prompt. The bu
 | --- | --- |
 | [`reference/windows-priorities.md`](reference/windows-priorities.md) | What only a Windows computer can confirm, most urgent first, with what was done on Linux and how to check each item |
 | [`reference/claude-code-notes.md`](reference/claude-code-notes.md) | What Claude Code does with instruction files, subagents, working copies and parallel agents, checked against its documentation on 20 November 2026 |
+| [`reference/windows-setup-walkthrough.md`](reference/windows-setup-walkthrough.md) | The owner's step-by-step guide for setting up the two Windows PCs and running the hands-on checks; where the build stands is in `STATUS.md`, not here |
 | [`brief.html`](brief.html) | The v8 brief as delivered, as a web page, with the charts, the working mock and the calculator. It is not updated after rulings; where it differs, the topic files win. Open it in a browser |
 
 ## Written by the sessions that build Submeter
